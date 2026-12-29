@@ -1,4 +1,4 @@
-# Passport-M1 — Android 16 for the Unihertz/oem Passport-shaped M1 (unofficial, experimental)
+# Passport-M1 — Android 16 (unofficial, experimental)
 
 [简体中文](README.zh-CN.md)
 
