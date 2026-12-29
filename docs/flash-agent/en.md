@@ -41,7 +41,7 @@ The original r11 booted on the tested new M1 after a complete verified flash. Th
 
 ## 6. r12-test microG candidate: bundled apps, wallpaper and first boot
 
-**Added to source only; not yet built, flashed or validated.** See the [bilingual third-party app notice](../../android16/build/microg/THIRD_PARTY_APPS_NOTICE.md) for the original APK sources, corresponding source code, signatures and license requirements. Apply these checks to the exact built candidate before release.
+**Added to source only; not yet built, flashed or validated.** See the [bilingual third-party app notice](../../NOTICE.md) for the original APK sources, corresponding source code, signatures and license requirements. Apply these checks to the exact built candidate before release.
 
 - **Fossify Messages 1.10.3** is intended to be the default SMS app on a clean boot. Confirm that Android assigns the SMS role without ADB/root setup and that a retained-data upgrade preserves the user's existing choice. AOSP Messaging remains available as a fallback. The app change does not migrate the old SMS database; validate preservation and migration separately.
 - **DAVx⁵ 4.5.24.1-ose** is an optional, non-privileged CardDAV/CalDAV sync tool from F-Droid. It does not replace the system Contacts app or Etar Calendar. Verify that the APK in the image matches the documented hash and original signer, that no DAVx⁵ account, OAuth grant, sync or app permissions are preconfigured on clean boot, and that a retained-data upgrade preserves an existing same-signer installation's accounts and settings.

@@ -73,7 +73,7 @@ Components the build can use but that this project does not distribute:
 - NeoZygisk and Vector: open-source code-injection frameworks, kept out of this repository by project
   decision.
 
-See [`prebuilt/FETCH.md`](device/passport/m1/prebuilt/FETCH.md).
+See [`prebuilt/FETCH.md`](prebuilt/FETCH.md).
 
 ## Signing
 

@@ -66,7 +66,7 @@ KernelSU 内核支持来自 [rsuntk/KernelSU](https://github.com/rsuntk/KernelSU
 - `wxpad`（微信平板模式模块）：许可不明；
 - NeoZygisk 和 Vector：开源的代码注入框架，按项目决定不放进本仓库。
 
-见 [`prebuilt/FETCH.md`](device/passport/m1/prebuilt/FETCH.md)。
+见 [`prebuilt/FETCH.md`](prebuilt/FETCH.md)。
 
 ## 签名
 
