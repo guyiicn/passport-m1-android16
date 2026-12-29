@@ -47,6 +47,19 @@ See [docs/flash-agent/en.md](docs/flash-agent/en.md) for the full procedure, pro
 
 WeChat, the stock BlackBerry IME APK, MediaTek IMS, and the stock vendor/system images are **third-party copyrighted software and are not in this repository**. `prebuilt/FETCH.md` documents every fetchable component (URL, SHA-256, signer) and how to self-supply the rest; build switches default those integrations off when the files are absent, and the build fails loudly if a switch is on with files missing. A separate **private** mirror may exist for the maintainer's own devices — it is not a redistribution channel.
 
+## Kernel source
+
+The kernel (4.19.321+ “fb19”, GPL-2.0, KernelSU kernel side from rsuntk/KernelSU `078583be`) lives in the companion repository **[guyiicn/passport-m1-kernel](https://github.com/guyiicn/passport-m1-kernel)** — corresponding source for the kernel binary in `boot_a`.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Home screen](docs/images/passport-m1-desktop-20261229-123852.png) | ![About device](docs/images/passport-m1-r12test-version-20261229-132616.png) |
+| ![Android version](docs/images/passport-m1-r12test-version-detail-20261229-132740.png) | ![Build info](docs/images/passport-m1-r12test-kernel-build-20261229-132752.png) |
+
+Full-resolution originals and the stock-recovery capture are in [docs/images/](docs/images/SCREENSHOTS.md).
+
 ## Verification
 
 Every release binds `SHA256SUMS`, an AVB chain verification log, and a full-readback transcript to its tag. See [RELEASE_NOTES/](RELEASE_NOTES/) for the current candidate.

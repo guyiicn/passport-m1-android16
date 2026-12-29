@@ -47,6 +47,19 @@
 
 微信、原厂黑莓 IME APK、联发科 IMS、原厂 vendor/system 镜像是**第三方版权软件，不在本仓库**。`prebuilt/FETCH.md` 记录每个可获取组件（URL、SHA-256、签名者）及自备方法；文件缺失时相关集成开关默认关闭，开关开着而文件缺失时构建会明确报错。维护者可能另有一个**私有**镜像仓库供自己设备使用——它不是再分发渠道。
 
+## 内核源码
+
+内核（4.19.321+「fb19」，GPL-2.0，KernelSU 内核侧来自 rsuntk/KernelSU `078583be`）在配套仓库 **[guyiicn/passport-m1-kernel](https://github.com/guyiicn/passport-m1-kernel)** —— `boot_a` 中内核二进制的对应源码。
+
+## 截图
+
+| | |
+|---|---|
+| ![桌面](docs/images/passport-m1-desktop-20261229-123852.png) | ![关于设备](docs/images/passport-m1-r12test-version-20261229-132616.png) |
+| ![Android 版本](docs/images/passport-m1-r12test-version-detail-20261229-132740.png) | ![构建信息](docs/images/passport-m1-r12test-kernel-build-20261229-132752.png) |
+
+原尺寸原图与原厂 Recovery 截图在 [docs/images/](docs/images/SCREENSHOTS.md)。
+
 ## 验证
 
 每个发布将 `SHA256SUMS`、AVB 链校验日志和完整回读记录绑定到对应 tag。当前候选见 [RELEASE_NOTES/](RELEASE_NOTES/)。
