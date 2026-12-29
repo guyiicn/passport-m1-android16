@@ -6,6 +6,19 @@
 
 An Android 16 (crDroid 16, microG — no Google apps) build for the **new M1 hardware variant**. Verified Boot stays enabled; there are no integrity-warning workarounds here.
 
+## Build your own images (agent guide)
+
+This repository does not ship images; an agent (or you) builds them from source. On a 64-bit Linux host with ~500 GB free:
+
+1. **Sync the Android source tree** exactly as pinned: `repo init` + `repo sync` using [`manifests/passport-m1.xml`](manifests/passport-m1.xml) (crDroid 16.0 manifest `7aeb04f9`, AOSP `android-16.0.0_r4`, 1194 projects, TrebleDroid inputs pinned in [`manifests/upstream-lock.json`](manifests/upstream-lock.json)). No git submodules.
+2. **Fetch the FOSS prebuilt APKs**: `PASSPORT_RELEASE_BASE=https://github.com/guyiicn/passport-m1-android16/releases/download/v0.1.0-test scripts/fetch-prebuilts.sh` — verifies file SHA-256, then the APK signing certificate, for every microG/FOSS APK, the microG native libs, and the KernelSU manager (`ksud`/`libadbroot.so` are extracted from it). Place them in `device/passport/m1/prebuilt/`.
+3. **Self-supply the third-party files** (WeChat, BlackBerry IME APK, MediaTek IMS, wxpad, NeoZygisk/Vector — see [`prebuilt/FETCH.md`](prebuilt/FETCH.md)); `--verify-self-supplied` checks them against the hashes the project tested. **Honest limitation:** the build switches are not implemented yet — today only IMS is silently skipped when missing, and the tree does not build without the self-supplied files.
+4. **Apply the patches**: `build/apply-device-patches.py` (0001–0021), then check the product with `build/verify-product-variables.py`.
+5. **Build and package**: lunch `lineage_passport_m1_microg-m1-userdebug`, run `m`, then package the five images with `build/package-newm1.sh` (`boot_a`, `vbmeta_a`, `vbmeta_system_a`, `vbmeta_vendor_a`, `super`). AVB is signed with test keys; reproducibility from a fresh checkout is **not verified** yet.
+
+Then read the flashing section below — and never skip the full-readback verification.
+
+
 ## What this is
 
 - Device tree, patches, and build scripts for `lineage_passport_m1_microg`.

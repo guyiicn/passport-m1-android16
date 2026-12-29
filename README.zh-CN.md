@@ -6,6 +6,19 @@
 
 面向**新 M1 硬件变体**的 Android 16（crDroid 16，microG，无 Google 应用）构建。**保持 Verified Boot 开启**，不含任何绕过完整性告警的手段。
 
+## 构建你自己的镜像（agent 指南）
+
+本仓库不发布镜像；镜像由 agent（或你）从源码构建。需要一台约 500 GB 空闲空间的 64 位 Linux 主机：
+
+1. **按固定版本同步 Android 源码树**：用 [`manifests/passport-m1.xml`](manifests/passport-m1.xml) 执行 `repo init` + `repo sync`（crDroid 16.0 manifest `7aeb04f9`、AOSP `android-16.0.0_r4`、1194 个项目，TrebleDroid 输入见 [`manifests/upstream-lock.json`](manifests/upstream-lock.json)）。不使用 git submodule。
+2. **获取 FOSS 预编译 APK**：`PASSPORT_RELEASE_BASE=https://github.com/guyiicn/passport-m1-android16/releases/download/v0.1.0-test scripts/fetch-prebuilts.sh` —— 逐个校验文件 SHA-256 和 APK 签名证书，覆盖 microG/FOSS 全部 APK、microG 原生库和 KernelSU manager（`ksud`/`libadbroot.so` 从中提取）。放到 `device/passport/m1/prebuilt/`。
+3. **自备第三方文件**（微信、黑莓 IME APK、联发科 IMS、wxpad、NeoZygisk/Vector，见 [`prebuilt/FETCH.md`](prebuilt/FETCH.md)）；`--verify-self-supplied` 会与本项目测试过的哈希比对。**如实说明：** 构建开关尚未实现——目前只有 IMS 在缺失时被静默跳过，没有这些文件源码树编不过。
+4. **应用补丁**：`build/apply-device-patches.py`（0001–0021），再用 `build/verify-product-variables.py` 检查产品变量。
+5. **构建打包**：lunch `lineage_passport_m1_microg-m1-userdebug`，执行 `m`，再用 `build/package-newm1.sh` 打包五个镜像（`boot_a`、`vbmeta_a`、`vbmeta_system_a`、`vbmeta_vendor_a`、`super`）。AVB 使用测试密钥签名；全新检出的可复现性**未验证**。
+
+然后阅读下方刷机要点——并且永远不要跳过完整回读校验。
+
+
 ## 这个仓库提供什么
 
 - `lineage_passport_m1_microg` 的 device tree、补丁与构建脚本。
