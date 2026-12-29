@@ -1,0 +1,19 @@
+--- a/assets/carrier_config_carrierid_1436_China-Unicom.xml
++++ b/assets/carrier_config_carrierid_1436_China-Unicom.xml
+@@ -1,4 +1,16 @@
+ <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+ <carrier_config>
+     <boolean name="allow_emergency_numbers_in_call_log_bool" value="true"/>
++    <!-- Passport-M1: China Unicom voice needs VoLTE (verified 2026-12-07 on r7). -->
++    <boolean name="carrier_volte_available_bool" value="true"/>
++    <boolean name="carrier_vt_available_bool" value="false"/>
++    <boolean name="carrier_wfc_ims_available_bool" value="false"/>
++    <boolean name="editable_enhanced_4g_lte_bool" value="true"/>
++    <boolean name="hide_enhanced_4g_lte_bool" value="false"/>
++    <boolean name="enhanced_4g_lte_on_by_default_bool" value="true"/>
++    <!-- Passport-M1 (0021, folded in 2026-12-29): China Unicom runs LTE only on this device
++         (user-tested 2026-12-29: stable voice, data and IMS on LTE; automatic NR/SA mode
++         dropped service). Read by GsmCdmaPhone as a carrier-side limit for this SIM only;
++         other carriers and the user's stored network preference are untouched. -->
++    <long name="passport_carrier_network_types_bitmask_long" value="4096"/>
+ </carrier_config>

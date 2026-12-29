@@ -1,0 +1,250 @@
+license {
+    name: "passport_keyboard_gpl3",
+    license_kinds: ["SPDX-license-identifier-GPL-3.0-only"],
+    license_text: ["keyboard/LICENSE"],
+}
+
+runtime_resource_overlay {
+    name: "PassportDisplayOverlay",
+    manifest: "overlay/AndroidManifest.xml",
+    resource_dirs: ["overlay/res"],
+    product_specific: true,
+}
+
+android_app {
+    name: "PassportKeyboardSync",
+    licenses: ["passport_keyboard_gpl3"],
+    manifest: "keyboard/AndroidManifest.xml",
+    srcs: ["keyboard/*.kt"],
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    required: ["privapp-permissions-passport-keyboard"],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-passport-keyboard",
+    licenses: ["passport_keyboard_gpl3"],
+    src: "keyboard/privapp-permissions-passport-keyboard.xml",
+    sub_dir: "permissions",
+    filename_from_src: true,
+}
+
+// Original on-device input method; kept alongside the current Lineage IME.
+// Its two ARM ABIs and original signature have been inventoried offline.
+android_app_import {
+    name: "HarpocratLatinIME",
+    apk: "prebuilt/HarpocratLatinIME.apk",
+    presigned: true,
+    preprocessed: true,
+    privileged: true,
+}
+
+// First-boot installer for the bundled official KernelSU Manager. The fb17b kernel (RKSU
+// 32733) speaks UAPI 6, which release v3.3.1 (UAPI 5) does not; this is tiann/KernelSU main
+// CI build v3.3.1-64-g6e2a78db (32744, Actions run 46333504883, sha256 2ec0974e...), signed with
+// the official key c371061b... = the kernel's KSU_EXPECTED_HASH. Device-verified 2026-11-30.
+// The kernel only recognises a manager under /data/app, so it is installed, not preinstalled.
+android_app {
+    name: "PassportKsuInstaller",
+    manifest: "ksuinstaller/AndroidManifest.xml",
+    srcs: ["ksuinstaller/*.kt"],
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    required: [
+        "privapp-permissions-passport-ksuinstaller",
+        "PassportKernelSUManagerApk",
+        "PassportWeChatApk",
+    ],
+}
+
+prebuilt_etc {
+    name: "PassportWeChatApk",
+    src: "prebuilt/wechat-tablet/wechat.apk",
+    sub_dir: "passport/wechat-tablet",
+    filename_from_src: true,
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-passport-ksuinstaller",
+    src: "ksuinstaller/privapp-permissions-passport-ksuinstaller.xml",
+    sub_dir: "permissions",
+    filename_from_src: true,
+}
+
+prebuilt_etc {
+    name: "PassportKernelSUManagerApk",
+    src: "prebuilt/KernelSU_v3.3.1-64-g6e2a78db_32744-release.apk",
+    sub_dir: "passport",
+    filename: "KernelSU-manager.apk",
+}
+
+prebuilt_etc {
+    name: "PassportWxPadApk",
+    src: "prebuilt/wechat-tablet/wxpad.apk",
+    sub_dir: "passport/wechat-tablet",
+    filename_from_src: true,
+}
+
+// Experimental, from the measured factory system image. Only selected when
+// the candidate files have been staged for an IMS test build.
+android_app_import {
+    name: "PassportStockIms",
+    apk: "prebuilt/ims/ImsService.apk",
+    presigned: true,
+    preprocessed: true,
+    privileged: true,
+    enforce_uses_libs: false,
+    dex_preopt: {
+        enabled: false,
+    },
+    required: ["privapp-permissions-passport-ims"],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-passport-ims",
+    src: "prebuilt/ims/privapp-permissions-passport-ims.xml",
+    sub_dir: "permissions",
+    filename_from_src: true,
+}
+
+runtime_resource_overlay {
+    name: "PassportImsFrameworkOverlay",
+    manifest: "ims-overlay/framework/AndroidManifest.xml",
+    resource_dirs: ["ims-overlay/framework/res"],
+    product_specific: true,
+}
+
+runtime_resource_overlay {
+    name: "PassportImsPhoneOverlay",
+    manifest: "ims-overlay/phone/AndroidManifest.xml",
+    resource_dirs: ["ims-overlay/phone/res"],
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "passport-ims.rc",
+    src: "ims-overlay/passport-ims.rc",
+    sub_dir: "init",
+}
+
+// ---- r11 no-Google stack (lineage_passport_m1_microg only; listed in microg.mk) ----
+// microG builds from the official microG F-Droid repo (https://microg.org/fdroid/repo),
+// signer SHA-256 9bd06727e62796c0130eb6dab39b73157451582cbd138e86c468acc395d14165
+// (NOGAPPS Project), matching https://microg.org/download.html. Kept presigned so the
+// user can update them from that repo. GmsCore's JNI libs are compressed: see microg.mk.
+android_app_import {
+    name: "MicrogGmsCore",
+    apk: "prebuilt/microg/GmsCore.apk",
+    presigned: true,
+    preprocessed: true,
+    skip_preprocessed_apk_checks: true,
+    privileged: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+android_app_import {
+    name: "MicrogCompanion",
+    apk: "prebuilt/microg/MicrogCompanion.apk",
+    presigned: true,
+    preprocessed: true,
+    skip_preprocessed_apk_checks: true,
+    privileged: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+// F-Droid main repo builds (index-v2 verified via entry.jar signed by the F-Droid repo key
+// 43238d51...ccab); presigned so Droid-ify can update them from the same repo.
+android_app_import {
+    name: "AuroraStore",
+    apk: "prebuilt/foss-apps/AuroraStore.apk",
+    presigned: true,
+    preprocessed: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+android_app_import {
+    name: "Droidify",
+    apk: "prebuilt/foss-apps/Droidify.apk",
+    presigned: true,
+    preprocessed: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+android_app_import {
+    name: "Obtainium",
+    apk: "prebuilt/foss-apps/Obtainium.apk",
+    presigned: true,
+    preprocessed: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+android_app_import {
+    name: "Ntfy",
+    apk: "prebuilt/foss-apps/Ntfy.apk",
+    presigned: true,
+    preprocessed: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+// Fossify Messages 1.10.3 (27), GPL-3.0, https://github.com/FossifyOrg/Messages tag 1.10.3
+// (commit 60f3557b). GitHub release and F-Droid repo APKs are byte-identical (sha256 76cb0756...),
+// developer signer affdb124...; presigned so Droid-ify updates and existing installs keep working.
+android_app_import {
+    name: "FossifyMessages",
+    apk: "prebuilt/foss-apps/FossifyMessages.apk",
+    presigned: true,
+    preprocessed: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+runtime_resource_overlay {
+    name: "PassportMicrogSmsOverlay",
+    manifest: "microg/sms-overlay/AndroidManifest.xml",
+    resource_dirs: ["microg/sms-overlay/res"],
+    product_specific: true,
+}
+
+// DAVx5 (free/OSE) 4.5.24.1-ose (405240100), GPL-3.0, https://github.com/bitfireAT/davx5-ose
+// tag v4.5.24.1-ose (commit db126a24). F-Droid main repo build, F-Droid signer 8b48e676...;
+// presigned so Droid-ify updates from the same repo. Optional sync tool: no account, sync or
+// permission is preconfigured, and it replaces neither Contacts nor Etar.
+android_app_import {
+    name: "DAVx5",
+    apk: "prebuilt/foss-apps/DAVx5.apk",
+    presigned: true,
+    preprocessed: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+}
+
+// Default wallpaper "Passport Noir 03" (see microg/wallpaper/README.md for credits: photo
+// CC BY 2.0 Maurizio Pesce, wood CC0 ambientCG). microG product only.
+runtime_resource_overlay {
+    name: "PassportMicrogWallpaperOverlay",
+    manifest: "microg/wallpaper-overlay/AndroidManifest.xml",
+    resource_dirs: ["microg/wallpaper-overlay/res"],
+    product_specific: true,
+}

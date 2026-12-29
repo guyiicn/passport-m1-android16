@@ -1,0 +1,20 @@
+[
+  {
+    "file": "tca8418.kl",
+    "source": "stock GMS system image /system/usr/keylayout/tca8418.kl",
+    "sha256": "e56e9615f8e18f4f8613ac55f3df52b9adac90f809c61b5f47b88b1c6dd5525f",
+    "author_notes": "Original file headers retained; personal device port, not uploaded."
+  },
+  {
+    "file": "tca8418.kcm",
+    "source": "stock GMS system image /system/usr/keychars/tca8418.kcm",
+    "sha256": "86ab70fafc4aee6933967624a9259424d3cfd278bbfd617a5e55884f09c80d11",
+    "author_notes": "Original file headers retained; personal device port, not uploaded."
+  },
+  {
+    "file": "tca8418.idc",
+    "source": "stock GMS system image /system/usr/idc/tca8418.idc",
+    "sha256": "b2bc1e1c0e39cf2cddca57bc49ef362ea25c0ab8f8ce4263814d1310cca999e1",
+    "author_notes": "Original file headers retained; personal device port, not uploaded."
+  }
+]

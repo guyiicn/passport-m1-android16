@@ -1,0 +1,10 @@
+--- a/base.mk
++++ b/base.mk
+@@ -257,6 +257,6 @@
+ # Two-pane layout in Settings
+ $(call inherit-product, $(SRC_TARGET_DIR)/product/window_extensions.mk)
+ PRODUCT_PRODUCT_PROPERTIES += \
+-    persist.settings.large_screen_opt.enabled=true
++    persist.settings.large_screen_opt.enabled?=true
+ 
+ PRODUCT_EXTRA_VNDK_VERSIONS += 30

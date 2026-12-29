@@ -1,0 +1,13 @@
+--- a/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java
++++ b/packages/SettingsProvider/src/com/android/providers/settings/SettingsProvider.java
+@@ -3988,6 +3988,10 @@
+                     SQLiteDatabase database = dbHelper.getWritableDatabase();
+                     migrateLegacySettingsForUserLocked(dbHelper, database, userId,
+                             Context.DEVICE_ID_DEFAULT);
++
++                    // Legacy migration must create SSAID state before version upgrades.
++                    ensureSettingsStateLocked(makeKey(SETTINGS_TYPE_SSAID, userId,
++                            Context.DEVICE_ID_DEFAULT));
+ 
+                     // Upgrade to the latest version.
+                     UpgradeController upgrader = new UpgradeController(userId,

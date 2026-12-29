@@ -1,0 +1,24 @@
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -532,8 +532,9 @@
+ 
+     mDebugFlashDelay = base::GetUintProperty("debug.sf.showupdates"s, 0u);
+ 
+-    property_get("debug.sf.disable_backpressure", value, "0");
+-    mPropagateBackpressure = !atoi(value);
++    mPropagateBackpressure = base::GetBoolProperty(
++            "persist.sys.phh.enable_sf_hwc_backpressure"s, false)
++            && !base::GetBoolProperty("debug.sf.disable_backpressure"s, false);
+     ALOGI_IF(!mPropagateBackpressure, "Disabling backpressure propagation");
+ 
+     mBackpressureGpuComposition = base::GetBoolProperty("debug.sf.enable_gl_backpressure"s, true);
+@@ -2915,8 +2916,7 @@
+         }
+     }
+ 
+-    if (base::GetBoolProperty("persist.sys.phh.enable_sf_hwc_backpressure"s, true)
+-            && pacesetterFrameTarget.isFramePending()) {
++    if (pacesetterFrameTarget.isFramePending()) {
+         if (mPropagateBackpressure && (mBackpressureGpuComposition || pacesetterFrameTarget.didMissHwcFrame())) {
+             mScheduler->getVsyncSchedule()->getTracker().onFrameMissed(
+                     pacesetterFrameTarget.expectedPresentTime());

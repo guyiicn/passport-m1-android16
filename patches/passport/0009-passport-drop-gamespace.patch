@@ -1,0 +1,12 @@
+diff --git a/config/crdroid.mk b/config/crdroid.mk
+index 65d0976..1f95908 100644
+--- a/config/crdroid.mk
++++ b/config/crdroid.mk
+@@ -50,7 +50,6 @@ PRODUCT_PACKAGES += \
+     AxSandbox \
+     AxThemeStore \
+     BatteryStatsViewer \
+-    GameSpace \
+     LMOFreeform \
+     LMOFreeformSidebar \
+     OmniJaws \

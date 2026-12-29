@@ -1,0 +1,40 @@
+--- a/services/core/java/com/android/server/pm/ComputerEngine.java
++++ b/services/core/java/com/android/server/pm/ComputerEngine.java
+@@ -1707,22 +1707,26 @@
+         return result;
+     }
+ 
++    // Passport-M1: only the official microG builds (signer "O=NOGAPPS Project, C=DE",
++    // https://microg.org/download.html) may present the Google signature.
++    private static final String MICROG_SIGNER_SHA256 =
++            "9bd06727e62796c0130eb6dab39b73157451582cbd138e86c468acc395d14165";
++
+     public static boolean isMicrogSigned(AndroidPackage p) {
+-        // Allowlist the following apps:
+         // * com.android.vending - microG Companion
+         // * com.google.android.gms - microG Services
+-        // * revanced - revanced microG Services
+-        Set<String> allowlistedPackages = Set.of(
+-            "com.android.vending",  // microG Companion
+-            "com.google.android.gms" // microG Services
+-        );
+-
+-        if (!allowlistedPackages.contains(p.getPackageName()) &&
+-            !p.getPackageName().toLowerCase().contains("revanced")) {
++        if (!"com.android.vending".equals(p.getPackageName())
++                && !"com.google.android.gms".equals(p.getPackageName())) {
+             return false;
+         }
+-
+-        return true;
++        final SigningDetails signingDetails = p.getSigningDetails();
++        if (signingDetails == null || signingDetails.getSignatures() == null
++                || signingDetails.getSignatures().length != 1) {
++            return false;
++        }
++        final String digest = android.util.PackageUtils.computeSha256Digest(
++                signingDetails.getSignatures()[0].toByteArray());
++        return MICROG_SIGNER_SHA256.equalsIgnoreCase(digest);
+     }
+ 
+     private static Optional<Signature> generateFakeSignature(AndroidPackage p) {

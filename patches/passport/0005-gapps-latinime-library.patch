@@ -1,0 +1,11 @@
+--- a/arm64/Android.bp
++++ b/arm64/Android.bp
+@@ -109,6 +109,8 @@
+ 
+ cc_prebuilt_library_shared {
+     name: "libjni_latinimegoogle",
++    // crDroid LatinIME supplies both ABIs of its matching JNI library.
++    enabled: false,
+     srcs: ["proprietary/product/lib64/libjni_latinimegoogle.so"],
+     prefer: true,
+     product_specific: true,

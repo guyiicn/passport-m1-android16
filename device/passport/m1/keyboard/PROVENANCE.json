@@ -1,0 +1,43 @@
+{
+  "upstream": "https://github.com/xwtk/bb_harpocrat_kbsync",
+  "commit": "d2b7abb329280135fa9e68291f96d92224d32eba",
+  "license": "GPL-3.0",
+  "changes": [
+    "Match TCA8418 by device name instead of Qualcomm keypad identifiers.",
+    "Use Android15 per-user/per-IME layout setter; old setter is an empty stub.",
+    "Skip touchpad typing-state polling when no touch_keypad device exists.",
+    "Boot receiver and Soong integration; runtime validation still pending."
+  ],
+  "stock_ime": {
+    "source": "Original device system partition: /system/priv-app/HarpocratLatinIME/HarpocratLatinIME.apk",
+    "sha256": "68791ff12af2d9e268a615e75661de5abf951c55f206ea28b7effe1cd02c765c",
+    "signer_sha256": "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8",
+    "runtime_android15": "not tested",
+    "soong_preprocessed_validation": {
+      "passed": true,
+      "native_alignment_bytes": 4096,
+      "compressed_jni": false,
+      "compressed_dex": false,
+      "skip_checks": false,
+      "checker_source_commit": "7330e4ab3b8ec184ceff16a9537c2fe093ff3626",
+      "note": "Actual Soong presigned checker passed with preprocessed/privileged/uncompress-priv-app-dex flags. Not an Android15 runtime check."
+    },
+    "passport_patched_prebuilt": {
+      "prebuilt": "prebuilt/HarpocratLatinIME.apk",
+      "sha256": "1ce722d5a4a367e5ac2ea681fb861bd3572103d5532ec884c030b63ee6e236da",
+      "version_code": 525,
+      "built_from": "android16/cache/ime-candidate-11/HarpocratLatinIME.apk",
+      "signed_with": "AOSP platform test key (same signer digest as stock)",
+      "release_selection": "Latest archived non-debug candidate with Passport-M1 runtime confirmation."
+    },
+    "later_candidate_not_device_verified": {
+      "sha256": "3b1198c59d1d42b59ce27b01340a0b9afc1741c791694cac7b31ac7a7b5d7d2c",
+      "version_code": 530,
+      "built_from": "stock sha256 68791ff1… via android16/build/ime/build-candidate.py --patches add-shift-panel.py --version-code 530 (candidate 12)",
+      "helper_source": "android16/build/ime/java/src/com/blackberry/inputmethod/core/PassportShift.java",
+      "signed_with": "AOSP platform test key (same signer digest as stock)",
+      "behaviour": "Soft Shift on both panels: tap = one-shot for the next soft or physical letter, double-tap/long-press = caps lock, tap while shifted = cancel; physical letters read the IME KeyboardState (AlphabetShiftState) and consume the one-shot through it, so icons and state stay consistent. No debug logging.",
+      "supersedes": "candidate 11 (v525, sha256 1ce722d5…36da)"
+    }
+  }
+}

@@ -1,0 +1,92 @@
+--- a/services/core/Android.bp
++++ b/services/core/Android.bp
+@@ -251,7 +251,9 @@
+         "android.adpf.sessionmanager_aidl-java",
+         "uprobestats_flags_java_lib",
+         "clipboard_flags_lib",
+-        "vendor.samsung.hardware.sysinput-V1.2-java", // HIDL
++        // HIDL
++        "vendor.mediatek.hardware.mtkpower-V1.1-java",
++        "vendor.samsung.hardware.sysinput-V1.2-java",
+         "aconfig_adbdauth_flags_java_lib",
+         "AvfBuildFlags",
+         "vendor.aospa.biometrics.face",
+--- a/services/core/java/com/android/server/wm/DisplayPolicy.java
++++ b/services/core/java/com/android/server/wm/DisplayPolicy.java
+@@ -226,6 +226,9 @@
+      */
+     private boolean mRemoteInsetsControllerControlsSystemBars;
+ 
++    private vendor.mediatek.hardware.mtkpower.V1_1.IMtkPerf mMtkPerf;
++    private vendor.mediatek.hardware.mtkpower.V1_0.IMtkPower mOldMtkPerf;
++
+     @Nullable
+     StatusBarManagerInternal getStatusBarManagerInternal() {
+         synchronized (mServiceAcquireLock) {
+@@ -492,6 +495,19 @@
+             mAwake = true;
+             mScreenOnEarly = true;
+             mScreenOnFully = true;
++        }
++        try {
++            mMtkPerf = vendor.mediatek.hardware.mtkpower.V1_1.IMtkPerf.getService();
++        } catch(Throwable t) {
++            android.util.Log.d("PHH-Power", "Retrieving mtkpower 1.0", t);
++            mMtkPerf = null;
++        }
++
++        try {
++            mOldMtkPerf = vendor.mediatek.hardware.mtkpower.V1_0.IMtkPower.getService();
++        } catch(Throwable t) {
++            android.util.Log.d("PHH-Power", "Retrieving mtkpower 1.0", t);
++            mOldMtkPerf = null;
+         }
+ 
+         final Looper looper = UiThread.getHandler().getLooper();
+@@ -593,6 +609,17 @@
+                         mService.mPowerManagerInternal.setPowerBoost(
+                                 Boost.INTERACTION, duration);
+                     }
++                    if(mOldMtkPerf != null) {
++                        try {
++                            android.util.Log.d("PHH-Power", "mtk1 fling power hint");
++                            int hint = 36; // MTKPOWER_HINT_APP_TOUCH
++                            if("rotate".equals(SystemProperties.get("persist.sys.phh.touch_hint")))
++                                    hint = 35; // MTKPOWER_HINT_APP_ROTATE
++                            mOldMtkPerf.mtkPowerHint(hint, duration);
++                        } catch(Throwable t) {
++                            android.util.Log.d("PHH-Power", "Failed sending touch power hint", t);
++                        }
++                    }
+                 }
+ 
+                 @Override
+@@ -610,6 +637,28 @@
+                     final WindowOrientationListener listener = getOrientationListener();
+                     if (listener != null) {
+                         listener.onTouchStart();
++                    }
++                    if(mMtkPerf != null) {
++                        try {
++                            android.util.Log.d("PHH-Power", "mtk power hint");
++                            int hint = 25; //MTKPOWER_HINT_APP_TOUCH
++                            if("rotate".equals(SystemProperties.get("persist.sys.phh.touch_hint")))
++                                    hint = 24; // MTKPOWER_HINT_APP_ROTATE
++                            mMtkPerf.perfCusLockHint(hint, 1000);
++                        } catch(Throwable t) {
++                            android.util.Log.d("PHH-Power", "Failed sending touch power hint", t);
++                        }
++                    }
++                    if(mOldMtkPerf != null) {
++                        try {
++                            android.util.Log.d("PHH-Power", "mtk1 power hint");
++                            int hint = 36; // MTKPOWER_HINT_APP_TOUCH
++                            if("rotate".equals(SystemProperties.get("persist.sys.phh.touch_hint")))
++                                    hint = 35; // MTKPOWER_HINT_APP_ROTATE
++                            mOldMtkPerf.mtkPowerHint(hint, 1000);
++                        } catch(Throwable t) {
++                            android.util.Log.d("PHH-Power", "Failed sending touch power hint", t);
++                        }
+                     }
+                 }
+ 

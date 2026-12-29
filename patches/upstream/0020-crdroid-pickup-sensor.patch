@@ -1,0 +1,32 @@
+--- a/core/java/android/hardware/display/AmbientDisplayConfiguration.java
++++ b/core/java/android/hardware/display/AmbientDisplayConfiguration.java
+@@ -27,6 +27,8 @@
+ import android.os.Build;
+ import android.os.SystemProperties;
+ import android.provider.Settings;
++import android.hardware.Sensor;
++import android.hardware.SensorManager;
+ import android.text.TextUtils;
+ import android.util.ArrayMap;
+ import android.util.SparseArray;
+@@ -140,7 +142,19 @@
+ 
+     /** @hide */
+     public boolean dozePickupSensorAvailable() {
+-        return mContext.getResources().getBoolean(R.bool.config_dozePulsePickup);
++        if (mContext.getResources().getBoolean(R.bool.config_dozePulsePickup)) {
++            return true;
++        }
++        SensorManager sensorManager = mContext.getSystemService(SensorManager.class);
++        if (sensorManager == null) {
++            return false;
++        }
++        for (Sensor sensor : sensorManager.getSensorList(Sensor.TYPE_ALL)) {
++            if (Sensor.STRING_TYPE_PICK_UP_GESTURE.equals(sensor.getStringType())) {
++                return true;
++            }
++        }
++        return false;
+     }
+ 
+     /** {@hide} */

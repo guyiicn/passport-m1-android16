@@ -1,0 +1,31 @@
+--- a/services/core/java/com/android/server/net/NetworkPolicyManagerService.java
++++ b/services/core/java/com/android/server/net/NetworkPolicyManagerService.java
+@@ -2935,6 +2935,9 @@
+         int type;
+         int version = VERSION_INIT;
+         int lineageVersion = LINEAGE_VERSION_INIT;
++        // Passport: a policy file without lineageVersion was written by a non-Lineage
++        // (e.g. stock) system, so there is no Lineage allowlist to migrate.
++        boolean writtenByLineage = false;
+         boolean insideAllowlist = false;
+         while ((type = in.next()) != END_DOCUMENT) {
+             final String tag = in.getName();
+@@ -2942,6 +2945,8 @@
+                 if (TAG_POLICY_LIST.equals(tag)) {
+                     final boolean oldValue = mRestrictBackground;
+                     version = readIntAttribute(in, ATTR_VERSION);
++                    writtenByLineage =
++                            in.getAttributeValue(null, ATTR_LINEAGE_VERSION) != null;
+                     lineageVersion = readIntAttribute(in, ATTR_LINEAGE_VERSION, lineageVersion);
+                     mLoadedRestrictBackground = (version >= VERSION_ADDED_RESTRICT_BACKGROUND)
+                             && readBooleanAttribute(in, ATTR_RESTRICT_BACKGROUND);
+@@ -3118,7 +3123,8 @@
+ 
+         // There is nothing to migrate if coming from pre-12, from nothing, or from a restore.
+         final boolean isMigratingFromAtLeastAndroid12 = version >= VERSION_SUPPORTED_CARRIER_USAGE;
+-        if (!forRestore && lineageVersion < LINEAGE_VERSION_REINSTATED_POLICY_REJECT_ALL
++        if (!forRestore && writtenByLineage
++                && lineageVersion < LINEAGE_VERSION_REINSTATED_POLICY_REJECT_ALL
+                 && isMigratingFromAtLeastAndroid12) {
+             migrateToPolicyRejectAll();
+         }

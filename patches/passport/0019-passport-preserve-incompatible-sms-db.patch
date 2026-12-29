@@ -1,0 +1,473 @@
+diff --git a/res/values-zh-rCN/passport_strings.xml b/res/values-zh-rCN/passport_strings.xml
+new file mode 100644
+index 0000000..c04a6e7
+--- /dev/null
++++ b/res/values-zh-rCN/passport_strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="passport_sms_legacy_channel" translatable="false">短信存储</string>
++    <string name="passport_sms_legacy_title" translatable="false">旧短信记录已保留</string>
++    <string name="passport_sms_legacy_text" translatable="false">原有短信数据库来自其他系统，本版本无法使用。它的文件已原样保存在 %1$s，并已校验。新数据库已经打开。旧短信不会自动导入。</string>
++</resources>
+diff --git a/res/values/passport_strings.xml b/res/values/passport_strings.xml
+new file mode 100644
+index 0000000..baa0355
+--- /dev/null
++++ b/res/values/passport_strings.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Passport-M1 (0019): incompatible SMS database was preserved, not deleted. -->
++    <string name="passport_sms_legacy_channel" translatable="false">SMS storage</string>
++    <string name="passport_sms_legacy_title" translatable="false">Old SMS history preserved</string>
++    <string name="passport_sms_legacy_text" translatable="false">The previous message database came from a different system and cannot be used by this version. Its files were kept unchanged and verified in %1$s. A new database has been opened. Old messages are not imported automatically.</string>
++</resources>
+diff --git a/src/com/android/providers/telephony/MmsSmsDatabaseHelper.java b/src/com/android/providers/telephony/MmsSmsDatabaseHelper.java
+index 8ba2eb3..bfebe28 100644
+--- a/src/com/android/providers/telephony/MmsSmsDatabaseHelper.java
++++ b/src/com/android/providers/telephony/MmsSmsDatabaseHelper.java
+@@ -32,7 +32,13 @@ import android.database.DefaultDatabaseErrorHandler;
+ import android.database.sqlite.SQLiteDatabase;
+ import android.database.sqlite.SQLiteException;
+ import android.database.sqlite.SQLiteOpenHelper;
++import android.app.Notification;
++import android.app.NotificationChannel;
++import android.app.NotificationManager;
+ import android.os.FileUtils;
++import android.system.ErrnoException;
++import android.system.Os;
++import android.system.OsConstants;
+ import android.os.storage.StorageManager;
+ import android.preference.PreferenceManager;
+ import android.provider.BaseColumns;
+@@ -2219,15 +2225,117 @@ public class MmsSmsDatabaseHelper extends SQLiteOpenHelper {
+         }
+     }
+ 
++    // Passport-M1 (0019): see PassportLegacySmsDb. Fail closed: if an incompatible newer
++    // database cannot be fully preserved, SQLite is never allowed to open (and possibly
++    // "repair" or delete) it; the next process start resumes from the journal.
++    private static final String PASSPORT_LEGACY_CHANNEL = "passport_sms_legacy_db";
++    private boolean mPassportLegacyReady = false;
++    private String mPassportLegacyError = null;
++
++    private final PassportLegacySmsDb.Platform mPassportPlatform =
++            new PassportLegacySmsDb.Platform() {
++        @Override
++        public void fsyncDir(File dir) throws IOException {
++            try {
++                java.io.FileDescriptor fd = Os.open(dir.getPath(), OsConstants.O_RDONLY, 0);
++                try {
++                    Os.fsync(fd);
++                } finally {
++                    Os.close(fd);
++                }
++            } catch (ErrnoException e) {
++                throw new IOException("fsync " + dir.getName() + ": " + e);
++            }
++        }
++
++        @Override
++        public int sqliteUserVersion(File db) {
++            SQLiteDatabase probe = null;
++            try {
++                probe = SQLiteDatabase.openDatabase(db.getPath(), null,
++                        SQLiteDatabase.OPEN_READONLY | SQLiteDatabase.NO_LOCALIZED_COLLATORS,
++                        dbObj -> Log.w(TAG, "[passport-legacy] probe reported corruption"));
++                return probe.getVersion();
++            } catch (RuntimeException e) {
++                Log.w(TAG, "[passport-legacy] read-only probe failed: " + e);
++                return -1;
++            } finally {
++                if (probe != null) probe.close();
++            }
++        }
++    };
++
++    private void passportBeforeOpen() {
++        if (mPassportLegacyReady) return;
++        if (mPassportLegacyError != null) {
++            throw new SQLiteException("[passport-legacy] preservation incomplete ("
++                    + mPassportLegacyError + "); not opening, retried on next start");
++        }
++        PassportLegacySmsDb legacy = new PassportLegacySmsDb(
++                mContext.getDatabasePath(DATABASE_NAME), DATABASE_VERSION, mPassportPlatform);
++        PassportLegacySmsDb.Result r = legacy.prepare();
++        String where = mContext.isCredentialProtectedStorage() ? "CE" : "DE";
++        if (r == PassportLegacySmsDb.Result.FAILED) {
++            mPassportLegacyError = legacy.error();
++            localLogWtf("[passport-legacy] " + where + " preservation failed: "
++                    + mPassportLegacyError);
++            throw new SQLiteException("[passport-legacy] preservation incomplete ("
++                    + mPassportLegacyError + "); not opening, retried on next start");
++        }
++        if (r == PassportLegacySmsDb.Result.READY_FOR_NEW_DB) {
++            localLog("[passport-legacy] " + where + " old files preserved and verified in "
++                    + legacy.legacyDir().getName());
++        }
++        mPassportLegacyReady = true;
++    }
++
++    private void passportAfterOpen() {
++        PassportLegacySmsDb legacy = new PassportLegacySmsDb(
++                mContext.getDatabasePath(DATABASE_NAME), DATABASE_VERSION, mPassportPlatform);
++        try {
++            for (String dir : legacy.markCompleted()) {
++                localLog("[passport-legacy] new database open; " + dir + " marked COMPLETE");
++                sendDbLostIntent(mContext, false);
++                passportNotifyLegacy(dir);
++            }
++        } catch (IOException | RuntimeException e) {
++            // Files stay preserved; completion is retried on the next open.
++            Log.w(TAG, "[passport-legacy] completion deferred: " + e);
++        }
++    }
++
++    private void passportNotifyLegacy(String dirName) {
++        try {
++            NotificationManager nm = mContext.getSystemService(NotificationManager.class);
++            if (nm == null) return;
++            nm.createNotificationChannel(new NotificationChannel(PASSPORT_LEGACY_CHANNEL,
++                    mContext.getString(R.string.passport_sms_legacy_channel),
++                    NotificationManager.IMPORTANCE_DEFAULT));
++            String text = mContext.getString(R.string.passport_sms_legacy_text, dirName);
++            Notification n = new Notification.Builder(mContext, PASSPORT_LEGACY_CHANNEL)
++                    .setSmallIcon(android.R.drawable.stat_sys_warning)
++                    .setContentTitle(mContext.getString(R.string.passport_sms_legacy_title))
++                    .setContentText(text)
++                    .setStyle(new Notification.BigTextStyle().bigText(text))
++                    .setAutoCancel(true)
++                    .build();
++            nm.notify(PASSPORT_LEGACY_CHANNEL, dirName.hashCode(), n);
++        } catch (RuntimeException e) {
++            Log.w(TAG, "[passport-legacy] notification failed: " + e);
++        }
++    }
++
+     @Override
+     public synchronized  SQLiteDatabase getReadableDatabase() {
+         SQLiteDatabase db;
++        passportBeforeOpen();
+         try {
+             db = super.getWritableDatabase();
+         } catch (SQLiteException ex) {
+             reportAnomalyForDatabaseOpeningException(ex);
+             throw ex;
+         }
++        passportAfterOpen();
+ 
+         // getReadableDatabase gets or creates a database. So we know for sure that a database has
+         // already been created at this point.
+@@ -2241,12 +2349,14 @@ public class MmsSmsDatabaseHelper extends SQLiteOpenHelper {
+     @Override
+     public synchronized SQLiteDatabase getWritableDatabase() {
+         SQLiteDatabase db;
++        passportBeforeOpen();
+         try {
+             db = super.getWritableDatabase();
+         } catch (SQLiteException ex) {
+             reportAnomalyForDatabaseOpeningException(ex);
+             throw ex;
+         }
++        passportAfterOpen();
+ 
+         // getWritableDatabase gets or creates a database. So we know for sure that a database has
+         // already been created at this point.
+diff --git a/src/com/android/providers/telephony/PassportLegacySmsDb.java b/src/com/android/providers/telephony/PassportLegacySmsDb.java
+new file mode 100644
+index 0000000..cc62c68
+--- /dev/null
++++ b/src/com/android/providers/telephony/PassportLegacySmsDb.java
+@@ -0,0 +1,291 @@
++/*
++ * Passport-M1 (patch 0019): fail-closed preservation of an SMS/MMS database that a different
++ * TelephonyProvider wrote with a newer user_version (seen: 670020 from a vendor build).
++ *
++ * The old schema is not compatible with ours, so the files are never opened through
++ * SQLiteOpenHelper, never deleted and never overwritten. They are moved, one file at a time,
++ * into "mmssms.db.legacy-<version>[-n]/" using hard link + verify SHA-256 + unlink, so a crash
++ * or a full disk can leave a file in both places but never in neither and never truncated.
++ * Progress is journalled in the legacy directory, and the next start resumes from it. Only
++ * after every file is moved and verified may the caller create the new database. The
++ * directory is marked COMPLETE only after the new database has been opened.
++ *
++ * This class only uses java.io/java.nio so it can be exercised on a host JVM.
++ */
++package com.android.providers.telephony;
++
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.RandomAccessFile;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.FileAlreadyExistsException;
++import java.nio.file.Files;
++import java.nio.file.StandardCopyOption;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++final class PassportLegacySmsDb {
++
++    /** Platform hooks (directory fsync, read-only SQLite probe). */
++    interface Platform {
++        /** Must throw if the directory could not be synced. */
++        void fsyncDir(File dir) throws IOException;
++
++        /**
++         * user_version as SQLite sees it (WAL applied), opened read-only with an error handler
++         * that never deletes anything. Returns -1 if it cannot be determined.
++         */
++        int sqliteUserVersion(File db);
++    }
++
++    enum Result {
++        /** Nothing to do: open the database normally. */
++        NONE,
++        /** Old files are preserved and verified; the caller may create the new database. */
++        READY_FOR_NEW_DB,
++        /** Preservation is incomplete; the caller must not open the database. */
++        FAILED
++    }
++
++    static final String IN_PROGRESS = ".in_progress";
++    static final String COMPLETE = "COMPLETE";
++    static final String MANIFEST = "MANIFEST.txt";
++    static final String[] SUFFIXES = {"-wal", "-shm", "-journal", ""};
++    static final int MAX_DIRS = 100;
++
++    private final File mDb;
++    private final int mMaxVersion;
++    private final Platform mPlatform;
++    private String mError;
++    private File mDir;
++
++    PassportLegacySmsDb(File db, int maxVersion, Platform platform) {
++        mDb = db;
++        mMaxVersion = maxVersion;
++        mPlatform = platform;
++    }
++
++    String error() {
++        return mError;
++    }
++
++    File legacyDir() {
++        return mDir;
++    }
++
++    /** SQLite header user_version (big-endian int at offset 60), or -1. */
++    static int headerUserVersion(File db) {
++        try (RandomAccessFile raf = new RandomAccessFile(db, "r")) {
++            if (raf.length() < 100) return -1;
++            byte[] magic = new byte[16];
++            raf.readFully(magic);
++            if (!new String(magic, 0, 15, StandardCharsets.US_ASCII).equals("SQLite format 3")) {
++                return -1;
++            }
++            raf.seek(60);
++            return raf.readInt();
++        } catch (IOException e) {
++            return -1;
++        }
++    }
++
++    /** Highest of the header value and, when a WAL exists, the value SQLite reports. */
++    int effectiveUserVersion() {
++        int v = headerUserVersion(mDb);
++        File wal = new File(mDb.getPath() + "-wal");
++        if (wal.exists() && wal.length() > 0) {
++            v = Math.max(v, mPlatform.sqliteUserVersion(mDb));
++        }
++        return v;
++    }
++
++    Result prepare() {
++        mError = null;
++        File parent = mDb.getParentFile();
++        try {
++            mDir = findDir(parent, IN_PROGRESS);
++            if (mDir == null) {
++                if (!mDb.exists()) return Result.NONE;
++                int version = effectiveUserVersion();
++                if (version <= mMaxVersion) return Result.NONE;
++                mDir = newDir(parent, version);
++                if (mDir == null) return fail("no free legacy directory name");
++                if (!mDir.mkdir()) return fail("cannot create " + mDir.getName());
++                mPlatform.fsyncDir(parent);
++                writeSynced(new File(mDir, IN_PROGRESS), "user_version=" + version
++                        + " expected<=" + mMaxVersion + "\n");
++                mPlatform.fsyncDir(mDir);
++            }
++            Map<String, String> manifest = readManifest();
++            // The main file is moved last. Once it is preserved, any file now at the original
++            // path belongs to the new database (created before a crash): never touch it.
++            boolean mainPreserved = manifest.containsKey(mDb.getName())
++                    && new File(mDir, mDb.getName()).exists();
++            if (!mainPreserved) {
++                for (String suffix : SUFFIXES) {
++                    String err = moveOne(parent, suffix, manifest);
++                    if (err != null) return fail(err);
++                }
++                for (String suffix : SUFFIXES) {
++                    File src = new File(mDb.getPath() + suffix);
++                    if (src.exists()) return fail("source still present: " + src.getName());
++                }
++            }
++            for (Map.Entry<String, String> e : manifest.entrySet()) {
++                File dst = new File(mDir, e.getKey());
++                if (!dst.exists()) return fail("preserved file missing: " + e.getKey());
++                if (!sha256(dst).equals(e.getValue())) {
++                    return fail("checksum mismatch: " + e.getKey());
++                }
++            }
++            mPlatform.fsyncDir(mDir);
++            mPlatform.fsyncDir(parent);
++            return Result.READY_FOR_NEW_DB;
++        } catch (IOException | RuntimeException e) {
++            return fail(e.toString());
++        }
++    }
++
++    /**
++     * Called after the new database opened successfully. Marks every fully moved in-progress
++     * directory COMPLETE and returns the directory names that were completed now.
++     */
++    List<String> markCompleted() throws IOException {
++        List<String> done = new java.util.ArrayList<>();
++        File parent = mDb.getParentFile();
++        File[] dirs = parent.listFiles();
++        if (dirs == null) return done;
++        for (File d : dirs) {
++            if (!d.isDirectory() || !d.getName().startsWith(mDb.getName() + ".legacy-")) continue;
++            File marker = new File(d, IN_PROGRESS);
++            if (!marker.exists()) continue;
++            if (!new File(d, mDb.getName()).exists()) continue; // main db not moved yet
++            if (!new String(Files.readAllBytes(new File(d, MANIFEST).toPath()),
++                    StandardCharsets.US_ASCII).contains(mDb.getName() + " ")) {
++                continue;
++            }
++            Files.move(marker.toPath(), new File(d, COMPLETE).toPath(),
++                    StandardCopyOption.ATOMIC_MOVE);
++            mPlatform.fsyncDir(d);
++            done.add(d.getName());
++        }
++        return done;
++    }
++
++    private String moveOne(File parent, String suffix, Map<String, String> manifest)
++            throws IOException {
++        String name = mDb.getName() + suffix;
++        File src = new File(mDb.getPath() + suffix);
++        File dst = new File(mDir, name);
++        if (!src.exists()) {
++            if (dst.exists() && !manifest.containsKey(name)) {
++                // Linked and unlinked, but the manifest line was lost: record it now.
++                recordManifest(name, dst.length(), sha256(dst), manifest);
++            }
++            return null;
++        }
++        String srcSha = sha256(src);
++        long size = src.length();
++        if (dst.exists()) {
++            // Interrupted between link and unlink: must be the very same file.
++            if (!Files.isSameFile(src.toPath(), dst.toPath())) {
++                return "destination exists and is a different file: " + name;
++            }
++        } else {
++            try {
++                Files.createLink(dst.toPath(), src.toPath()); // never overwrites
++            } catch (FileAlreadyExistsException e) {
++                return "destination appeared during move: " + name;
++            }
++            mPlatform.fsyncDir(mDir);
++        }
++        if (dst.length() != size || !sha256(dst).equals(srcSha)) {
++            return "verification failed after link: " + name;
++        }
++        if (!manifest.containsKey(name)) {
++            recordManifest(name, size, srcSha, manifest);
++        } else if (!manifest.get(name).equals(srcSha)) {
++            return "manifest checksum differs from source: " + name;
++        }
++        Files.delete(src.toPath());
++        mPlatform.fsyncDir(parent);
++        return null;
++    }
++
++    private void recordManifest(String name, long size, String sha, Map<String, String> manifest)
++            throws IOException {
++        File f = new File(mDir, MANIFEST);
++        try (FileOutputStream out = new FileOutputStream(f, true)) {
++            out.write((name + " " + size + " " + sha + "\n").getBytes(StandardCharsets.US_ASCII));
++            out.getFD().sync();
++        }
++        manifest.put(name, sha);
++    }
++
++    private Map<String, String> readManifest() throws IOException {
++        Map<String, String> m = new HashMap<>();
++        File f = new File(mDir, MANIFEST);
++        if (!f.exists()) return m;
++        for (String line : Files.readAllLines(f.toPath(), StandardCharsets.US_ASCII)) {
++            String[] p = line.trim().split(" ");
++            if (p.length == 3) m.put(p[0], p[2]);
++        }
++        return m;
++    }
++
++    private File findDir(File parent, String markerName) {
++        File[] dirs = parent.listFiles();
++        if (dirs == null) return null;
++        for (File d : dirs) {
++            if (d.isDirectory() && d.getName().startsWith(mDb.getName() + ".legacy-")
++                    && new File(d, markerName).exists()) {
++                return d;
++            }
++        }
++        return null;
++    }
++
++    private File newDir(File parent, int version) {
++        for (int i = 0; i < MAX_DIRS; i++) {
++            File d = new File(parent,
++                    mDb.getName() + ".legacy-" + version + (i == 0 ? "" : "-" + i));
++            if (!d.exists()) return d;
++        }
++        return null;
++    }
++
++    private static void writeSynced(File f, String text) throws IOException {
++        try (FileOutputStream out = new FileOutputStream(f)) {
++            out.write(text.getBytes(StandardCharsets.US_ASCII));
++            out.getFD().sync();
++        }
++    }
++
++    static String sha256(File f) throws IOException {
++        MessageDigest md;
++        try {
++            md = MessageDigest.getInstance("SHA-256");
++        } catch (NoSuchAlgorithmException e) {
++            throw new IOException(e);
++        }
++        byte[] buf = new byte[65536];
++        try (InputStream in = new FileInputStream(f)) {
++            int n;
++            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
++        }
++        StringBuilder sb = new StringBuilder();
++        for (byte b : md.digest()) sb.append(String.format("%02x", b));
++        return sb.toString();
++    }
++
++    private Result fail(String why) {
++        mError = why;
++        return Result.FAILED;
++    }
++}

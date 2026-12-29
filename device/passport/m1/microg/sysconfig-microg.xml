@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- microG-only replacement for the Google sysconfig (user decision 2026-12-28).
+     Background/power exemptions only; grants no runtime permissions. -->
+<config>
+    <allow-in-power-save package="com.google.android.gms"/>
+    <allow-in-data-usage-save package="com.google.android.gms"/>
+</config>

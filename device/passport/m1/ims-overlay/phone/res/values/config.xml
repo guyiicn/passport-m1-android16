@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bind MMTEL to the bundled factory MTK IMS service on a clean first boot,
+         without depending on TrebleApp enabling the phh MTK-IMS overlay. -->
+    <string name="config_ims_mmtel_package" translatable="false">com.mediatek.ims</string>
+</resources>

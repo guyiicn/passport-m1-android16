@@ -1,0 +1,16 @@
+--- a/services/core/java/com/android/server/wm/WindowOrientationListener.java
++++ b/services/core/java/com/android/server/wm/WindowOrientationListener.java
+@@ -123,7 +123,12 @@
+         mDefaultRotation = defaultRotation;
+         mSensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
+         mRate = rate;
+-        List<Sensor> l = mSensorManager.getSensorList(Sensor.TYPE_DEVICE_ORIENTATION);
++        // PASSPORT-M1's legacy HAL advertises DEVICE_ORIENTATION but rejects
++        // activation. Use the stock ROM's accelerometer judge on this product.
++        final boolean useAccel = SystemProperties.getBoolean(
++                "persist.sys.passport.rotation.use_accel", false);
++        List<Sensor> l = useAccel ? java.util.Collections.emptyList()
++                : mSensorManager.getSensorList(Sensor.TYPE_DEVICE_ORIENTATION);
+         Sensor wakeUpDeviceOrientationSensor = null;
+         Sensor nonWakeUpDeviceOrientationSensor = null;
+         /**

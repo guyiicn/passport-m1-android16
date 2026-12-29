@@ -1,0 +1,25 @@
+Passport-M1 — r12-test-newm1
+Read-only ADB capture, 2026-12-29, after factory reset and first boot.
+
+Model: PASSPORT-M1 (m1, new M1)
+Product: lineage_passport_m1_microg
+ROM: crDroid 16.0 / Android 16
+Build display ID: BP4A.251205.006 release-keys
+Build type property: user
+Android security patch shown by system: 2026-10-01
+Kernel: 4.19.321+ (fb19)
+Boot slot: A
+Boot completed: 1
+Verified Boot: green
+Dm-verity: enforcing
+AVB digest: 610e52eccc4d4436682ae532d687929e7a638be10719fd7119f2e9316479eea2
+super.img SHA-256: 11b5c33b3458f4bd938d29ff6ff18c07e8385cee46ba781cd6d322fe526ec8d0
+
+The displayed release-keys tag does not establish production signing or redistribution permission. Boot verification does not establish SIM support. China Unicom carrier ID 1436 is LTE-only on this candidate; do not claim Unicom 5G support.
+
+Settings screenshots (local only, 2026-12-29):
+- passport-m1-r12test-version-20261229-132616.png (About device: PASSPORT-M1, Android 16, crDroid 12.13; IMEI not shown)
+- passport-m1-r12test-version-detail-20261229-132740.png (Android version page: security updates, baseband MOLY.NR15.R3.MP.V128)
+- passport-m1-r12test-kernel-build-20261229-132752.png (build date Tue Dec 29 03:43:37 UTC 2026, build BP4A.251205.006 release-keys)
+
+Note: the Settings version page shows 内核版本 无法获取 (kernel entry not retrievable in Settings UI); kernel reads as 4.19.321+ over ADB. Vendor security patch level shows 2023-06-05 (stock vendor baseline). Screenshots contain no IMEI/serial/phone numbers. The two deleted captures had exposed an IMEI and a Wi-Fi name and were never distributed.

@@ -1,0 +1,19 @@
+--- a/compatibility_matrices/Android.bp
++++ b/compatibility_matrices/Android.bp
+@@ -96,6 +96,8 @@
+     kernel_configs: [
+         "kernel_config_p_4.4",
+         "kernel_config_q_4.9",
++        "kernel_config_r_4.14",
++        "kernel_config_r_4.19",
+         "kernel_config_r_5.4",
+     ],
+ }
+@@ -107,6 +109,7 @@
+         "compatibility_matrix.6.xml",
+     ],
+     kernel_configs: [
++        "kernel_config_q_4.9",
+         "kernel_config_s_4.14",
+         "kernel_config_s_4.19",
+         "kernel_config_s_5.4",

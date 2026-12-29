@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.passport.ksuinstaller">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" />
+    <queries>
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.tencent.mm" />
+    </queries>
+    <application android:label="Passport KernelSU installer" android:allowBackup="false">
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".InstallResultReceiver" android:exported="false" />
+    </application>
+</manifest>

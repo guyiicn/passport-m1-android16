@@ -1,0 +1,152 @@
+diff --git a/core/java/android/app/Instrumentation.java b/core/java/android/app/Instrumentation.java
+index 9938a19b4..3dba8694a 100644
+--- a/core/java/android/app/Instrumentation.java
++++ b/core/java/android/app/Instrumentation.java
+@@ -1358,6 +1358,7 @@ public class Instrumentation {
+             ClassNotFoundException {
+         Application app = getFactory(context.getPackageName())
+                 .instantiateApplication(cl, className);
++        com.android.internal.util.PassportGmsProps.onNewApplication(context);
+         app.attach(context);
+         return app;
+     }
+@@ -1376,6 +1377,7 @@ public class Instrumentation {
+             throws InstantiationException, IllegalAccessException, 
+             ClassNotFoundException {
+         Application app = (Application)clazz.newInstance();
++        com.android.internal.util.PassportGmsProps.onNewApplication(context);
+         app.attach(context);
+         return app;
+     }
+diff --git a/core/java/com/android/internal/util/PassportGmsProps.java b/core/java/com/android/internal/util/PassportGmsProps.java
+new file mode 100644
+index 000000000..7773e7d3f
+--- /dev/null
++++ b/core/java/com/android/internal/util/PassportGmsProps.java
+@@ -0,0 +1,114 @@
++/*
++ * Copyright (C) 2026 Passport-M1 port
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.internal.util;
++
++import android.app.Application;
++import android.content.Context;
++import android.os.Build;
++import android.util.Log;
++
++import org.json.JSONObject;
++
++import java.io.File;
++import java.lang.reflect.Field;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.util.Iterator;
++
++/**
++ * Presents a certified device identity to the Play Integrity / DroidGuard process only
++ * (com.google.android.gms.unstable). Every other process, including the rest of GMS and the
++ * Play Store, keeps the real Build values. Values come from
++ * /system/etc/gms_certified_props.json (keys: Build field names, "VERSION.X" for
++ * Build.VERSION fields), so a revoked fingerprint is replaced by updating that file only.
++ */
++public final class PassportGmsProps {
++    private static final String TAG = "PassportGmsProps";
++    private static final String PROPS_FILE = "/system/etc/gms_certified_props.json";
++    private static final String GMS_PACKAGE = "com.google.android.gms";
++    private static final String GMS_UNSTABLE = GMS_PACKAGE + ".unstable";
++
++    private static volatile boolean sIsGmsUnstable;
++
++    private PassportGmsProps() {}
++
++    /** Called from Instrumentation.newApplication before the Application is attached. */
++    public static void onNewApplication(Context context) {
++        if (context == null || !GMS_PACKAGE.equals(context.getPackageName())) return;
++        if (!GMS_UNSTABLE.equals(Application.getProcessName())) return;
++        sIsGmsUnstable = true;
++        File file = new File(PROPS_FILE);
++        if (!file.isFile()) {
++            Log.w(TAG, "missing " + PROPS_FILE);
++            return;
++        }
++        try {
++            JSONObject json = new JSONObject(
++                    new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
++            int applied = 0;
++            for (Iterator<String> it = json.keys(); it.hasNext(); ) {
++                String key = it.next();
++                if (setField(key, json.getString(key))) applied++;
++            }
++            Log.i(TAG, "applied " + applied + " certified props to " + GMS_UNSTABLE);
++        } catch (Exception e) {
++            Log.e(TAG, "failed to apply " + PROPS_FILE, e);
++        }
++    }
++
++    /**
++     * Called from AndroidKeyStoreSpi.engineGetCertificateChain: inside the DroidGuard process,
++     * withhold the (software-keymaster) attestation chain so the verdict is based on the
++     * presented device identity instead of a failing key attestation.
++     */
++    public static void onEngineGetCertificateChain() {
++        if (sIsGmsUnstable) {
++            throw new UnsupportedOperationException();
++        }
++    }
++
++    private static boolean setField(String key, String value) {
++        Class<?> owner = Build.class;
++        String name = key;
++        if (key.startsWith("VERSION.")) {
++            owner = Build.VERSION.class;
++            name = key.substring("VERSION.".length());
++        }
++        try {
++            Field field = owner.getDeclaredField(name);
++            field.setAccessible(true);
++            Class<?> type = field.getType();
++            if (type == String.class) {
++                field.set(null, value);
++            } else if (type == int.class) {
++                field.setInt(null, Integer.parseInt(value));
++            } else if (type == long.class) {
++                field.setLong(null, Long.parseLong(value));
++            } else if (type == boolean.class) {
++                field.setBoolean(null, Boolean.parseBoolean(value));
++            } else {
++                Log.w(TAG, "unsupported type for " + key);
++                return false;
++            }
++            field.setAccessible(false);
++            return true;
++        } catch (ReflectiveOperationException | NumberFormatException e) {
++            Log.w(TAG, "cannot set " + key, e);
++            return false;
++        }
++    }
++}
+diff --git a/keystore/java/android/security/keystore2/AndroidKeyStoreSpi.java b/keystore/java/android/security/keystore2/AndroidKeyStoreSpi.java
+index 96676b921..c04ff32f9 100644
+--- a/keystore/java/android/security/keystore2/AndroidKeyStoreSpi.java
++++ b/keystore/java/android/security/keystore2/AndroidKeyStoreSpi.java
+@@ -183,6 +183,7 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
+ 
+     @Override
+     public Certificate[] engineGetCertificateChain(String alias) {
++        com.android.internal.util.PassportGmsProps.onEngineGetCertificateChain();
+         KeyEntryResponse response = getKeyMetadata(alias);
+ 
+         if (response == null || response.metadata.certificate == null) {

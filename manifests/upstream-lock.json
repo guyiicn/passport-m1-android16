@@ -1,0 +1,18 @@
+{
+  "crdroid_manifest": {
+    "url": "https://github.com/crdroidandroid/android.git",
+    "branch": "16.0",
+    "commit": "7aeb04f96139aca17be68cb5ad91b3204136bf52"
+  },
+  "aosp_tag": "android-16.0.0_r4",
+  "pinned_manifest": "manifests/passport-m1.xml",
+  "LineageOS_gsi": {
+    "url": "https://github.com/MisterZtr/LineageOS_gsi.git",
+    "commit": "7bf212f449d1aa253ebc97b1ab3c4924be88effa",
+    "note": "TrebleDroid patch set, filtered by build/patch-catalog.json"
+  },
+  "device/phh/treble": {
+    "url": "https://github.com/TrebleDroid/device_phh_treble.git",
+    "commit": "ad694645eb591f00b3acced10b546397812435ec"
+  }
+}

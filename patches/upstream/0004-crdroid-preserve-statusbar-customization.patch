@@ -1,0 +1,146 @@
+--- a/core/java/android/view/RoundedCorners.java
++++ b/core/java/android/view/RoundedCorners.java
+@@ -31,6 +31,7 @@
+ import android.graphics.Rect;
+ import android.os.Parcel;
+ import android.os.Parcelable;
++import android.os.SystemProperties;
+ import android.util.DisplayUtils;
+ import android.util.Pair;
+ import android.view.RoundedCorner.Position;
+@@ -197,6 +198,10 @@
+         } else {
+             radius = res.getDimensionPixelSize(R.dimen.rounded_corner_radius);
+         }
++        int syspropRadius = SystemProperties.getInt("persist.sys.phh.rounded_corners_padding", -1);
++        if (syspropRadius >= 0) {
++            radius = syspropRadius;
++        }
+         array.recycle();
+         // For devices with round displays (e.g. watches) that don't otherwise provide the rounded
+         // corner radius via resource overlays, we can infer the corner radius directly from the
+@@ -224,6 +229,10 @@
+             radius = array.getDimensionPixelSize(index, 0);
+         } else {
+             radius = res.getDimensionPixelSize(R.dimen.rounded_corner_radius_top);
++        }
++        int syspropRadius = SystemProperties.getInt("persist.sys.phh.rounded_corners_padding", -1);
++        if (syspropRadius >= 0) {
++            radius = syspropRadius;
+         }
+         array.recycle();
+         return radius;
+@@ -247,6 +256,10 @@
+             radius = array.getDimensionPixelSize(index, 0);
+         } else {
+             radius = res.getDimensionPixelSize(R.dimen.rounded_corner_radius_bottom);
++        }
++        int syspropRadius = SystemProperties.getInt("persist.sys.phh.rounded_corners_padding", -1);
++        if (syspropRadius >= 0) {
++            radius = syspropRadius;
+         }
+         array.recycle();
+         return radius;
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/layout/StatusBarContentInsetsProvider.kt
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/layout/StatusBarContentInsetsProvider.kt
+@@ -22,6 +22,7 @@
+ import android.graphics.Insets
+ import android.graphics.Point
+ import android.graphics.Rect
++import android.os.SystemProperties
+ import android.util.LruCache
+ import android.util.Pair
+ import android.view.Display.DEFAULT_DISPLAY
+@@ -331,20 +332,23 @@
+     ): Rect {
+         val currentRotation = getExactRotation(context)
+ 
+-        val roundedCornerPadding =
+-            if (context.displayId == DEFAULT_DISPLAY || !StatusBarConnectedDisplays.isEnabled) {
+-                rotatedResources.getDimensionPixelSize(R.dimen.rounded_corner_content_padding)
+-            } else {
+-                // Currently the padding is hardcoded for each device default display, and there is
+-                // no mapping between the rounded corner radius (that you could get from
+-                // Display#getRoundedCorner) and a padding value. The proper way of doing this is
+-                // using safe insets, that take this into account already.
+-                // For now, as external displays with corner radius are extremely uncommon, we're
+-                // just returning an hardcoded small padding.
+-                rotatedResources.getDimensionPixelSize(
+-                    R.dimen.status_bar_padding_without_rounded_corners
+-                )
+-            }
++        var roundedCornerPadding = SystemProperties.getInt("persist.sys.phh.rounded_corners_padding", -1)
++        if (roundedCornerPadding == -1) {
++            roundedCornerPadding =
++                if (context.displayId == DEFAULT_DISPLAY || !StatusBarConnectedDisplays.isEnabled) {
++                    rotatedResources.getDimensionPixelSize(R.dimen.rounded_corner_content_padding)
++                } else {
++                    // Currently the padding is hardcoded for each device default display, and there is
++                    // no mapping between the rounded corner radius (that you could get from
++                    // Display#getRoundedCorner) and a padding value. The proper way of doing this is
++                    // using safe insets, that take this into account already.
++                    // For now, as external displays with corner radius are extremely uncommon, we're
++                    // just returning an hardcoded small padding.
++                    rotatedResources.getDimensionPixelSize(
++                        R.dimen.status_bar_padding_without_rounded_corners
++                    )
++                }
++        }
+         val minDotPadding =
+             if (isPrivacyDotEnabled)
+                 rotatedResources.getDimensionPixelSize(R.dimen.ongoing_appops_dot_min_padding)
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/KeyguardStatusBarView.java
+@@ -238,8 +238,8 @@
+                 UserHandle.USER_CURRENT));
+         mSystemIconsSwitcherHiddenExpandedMargin = res.getDimensionPixelSize(
+                 R.dimen.system_icons_switcher_hidden_expanded_margin);
+-        mStatusBarPaddingEnd = res.getDimensionPixelSize(
+-                R.dimen.status_bar_padding_end);
++        mStatusBarPaddingEnd = android.os.SystemProperties.getInt("persist.sys.phh.status_bar_padding_end", res.getDimensionPixelSize(
++                R.dimen.status_bar_padding_end));
+         mMinDotWidth = res.getDimensionPixelSize(
+                 R.dimen.ongoing_appops_dot_min_padding);
+         mCutoutSideNudge = getResources().getDimensionPixelSize(
+@@ -250,15 +250,15 @@
+         // mStatusIconArea
+         mStatusIconArea.setPaddingRelative(
+                 mStatusIconArea.getPaddingStart(),
+-                getResources().getDimensionPixelSize(R.dimen.status_bar_padding_top) + mStatusBarExtraPaddingTop,
+-                getResources().getDimensionPixelSize(R.dimen.status_bar_padding_end) + mStatusBarExtraPaddingEnd,
++                android.os.SystemProperties.getInt("persist.sys.phh.status_bar_padding_top", getResources().getDimensionPixelSize(R.dimen.status_bar_padding_top)) + mStatusBarExtraPaddingTop,
++                android.os.SystemProperties.getInt("persist.sys.phh.status_bar_padding_end", getResources().getDimensionPixelSize(R.dimen.status_bar_padding_end)) + mStatusBarExtraPaddingEnd,
+                 mStatusIconArea.getPaddingBottom()
+         );
+ 
+         // mCarrierLabel
+         mCarrierLabel.setPaddingRelative(
+-                getResources().getDimensionPixelSize(R.dimen.status_bar_padding_start) + mStatusBarExtraPaddingStart,
+-                getResources().getDimensionPixelSize(R.dimen.status_bar_padding_top) + mStatusBarExtraPaddingTop,
++                android.os.SystemProperties.getInt("persist.sys.phh.status_bar_padding_start", getResources().getDimensionPixelSize(R.dimen.status_bar_padding_start)) + mStatusBarExtraPaddingStart,
++                android.os.SystemProperties.getInt("persist.sys.phh.status_bar_padding_top", getResources().getDimensionPixelSize(R.dimen.status_bar_padding_top)) + mStatusBarExtraPaddingTop,
+                 mCarrierLabel.getPaddingEnd(),
+                 mCarrierLabel.getPaddingBottom()
+         );
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/PhoneStatusBarView.java
+@@ -458,14 +458,14 @@
+     }
+ 
+     private void updatePaddings() {
+-        int statusBarPaddingStart = getResources().getDimensionPixelSize(
+-                R.dimen.status_bar_padding_start);
++        int statusBarPaddingStart = android.os.SystemProperties.getInt("persist.sys.phh.status_bar_padding_start", getResources().getDimensionPixelSize(
++                R.dimen.status_bar_padding_start));
+ 
+         mStatusBarContents.setPaddingRelative(
+                 statusBarPaddingStart + mStatusBarPaddingStart,
+-                getResources().getDimensionPixelSize(R.dimen.status_bar_padding_top) + mStatusBarPaddingTop,
+-                getResources().getDimensionPixelSize(R.dimen.status_bar_padding_end) + mStatusBarPaddingEnd,
+-                0);
++                android.os.SystemProperties.getInt("persist.sys.phh.status_bar_padding_top", getResources().getDimensionPixelSize(R.dimen.status_bar_padding_top)) + mStatusBarPaddingTop,
++                android.os.SystemProperties.getInt("persist.sys.phh.status_bar_padding_end", getResources().getDimensionPixelSize(R.dimen.status_bar_padding_end)) + mStatusBarPaddingEnd,
++                android.os.SystemProperties.getInt("persist.sys.phh.status_bar_padding_bottom", 0));
+ 
+         findViewById(R.id.notification_lights_out)
+                 .setPaddingRelative(0, statusBarPaddingStart + mStatusBarPaddingStart, 0, 0);

@@ -1,0 +1,22 @@
+--- a/services/core/java/com/android/server/lights/LightsService.java
++++ b/services/core/java/com/android/server/lights/LightsService.java
+@@ -32,6 +32,7 @@
+ import android.os.PermissionEnforcer;
+ import android.os.RemoteException;
+ import android.os.ServiceManager;
++import android.os.ServiceSpecificException;
+ import android.os.SystemProperties;
+ import android.os.Trace;
+ import android.provider.Settings;
+@@ -507,7 +508,10 @@
+                     setLight_native(mHwLight.id, color, mode, onMS, offMS,
+                             brightnessMode, mBrightnessLevel);
+                 }
+-            } catch (RemoteException | UnsupportedOperationException ex) {
++            } catch (RemoteException | UnsupportedOperationException
++                    | ServiceSpecificException ex) {
++                // Passport's MTK lights HAL rejects unsupported states (e.g. notification
++                // flashing) with a service-specific error; never let it kill system_server.
+                 Slog.e(TAG, "Failed issuing setLightState", ex);
+             } finally {
+                 Trace.traceEnd(Trace.TRACE_TAG_POWER);

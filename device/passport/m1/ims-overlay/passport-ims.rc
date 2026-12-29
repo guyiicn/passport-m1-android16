@@ -1,0 +1,5 @@
+# Passport-M1: the factory MTK IMS service crashes loading ViLTE/ViWiFi JNI
+# (libmtk_vt_wrapper.so is not in the A16 system). Keep video calling off.
+on boot
+    setprop persist.vendor.vilte_support 0
+    setprop persist.vendor.viwifi_support 0

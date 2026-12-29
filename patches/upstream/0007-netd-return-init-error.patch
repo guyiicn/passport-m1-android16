@@ -1,0 +1,12 @@
+--- a/bpf/netd/NetdUpdatable.cpp
++++ b/bpf/netd/NetdUpdatable.cpp
+@@ -31,7 +31,8 @@
+ 
+     android::netdutils::Status ret = sBpfHandler.init(cg2_path);
+     if (!android::netdutils::isOk(ret)) {
+-        LOG(INFO) << __func__ << ": Failed: (" << ret.code() << ") " << ret.msg();
++        LOG(ERROR) << __func__ << ": Failed: (" << ret.code() << ") " << ret.msg();
++        return -ret.code();
+     }
+     return 0;
+ }

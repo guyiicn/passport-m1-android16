@@ -1,0 +1,110 @@
+diff --git a/src/java/com/android/internal/telephony/data/DataNetworkController.java b/src/java/com/android/internal/telephony/data/DataNetworkController.java
+index 2e95275..450c212 100644
+--- a/src/java/com/android/internal/telephony/data/DataNetworkController.java
++++ b/src/java/com/android/internal/telephony/data/DataNetworkController.java
+@@ -2718,6 +2718,54 @@ public class DataNetworkController extends Handler {
+                 && subInfo.getProfileClass() == SubscriptionManager.PROFILE_CLASS_PROVISIONING;
+     }
+ 
++    // Passport-M1 (0020): rate-limited IMS registration diagnostics. Each line carries the phone
++    // id, the subId the callback was registered for, the controller's current subId, a callback
++    // identity hash and the RATs at that moment, so MMTEL state can be matched with service state.
++    // Contains no phone number, IMSI, ICCID or message content.
++    private static final String PASSPORT_IMS_DIAG_TAG = "PassportImsDiag";
++    private static final long PASSPORT_IMS_DIAG_WINDOW_MS = 60_000;
++    private static final int PASSPORT_IMS_DIAG_MAX_PER_WINDOW = 40;
++    private long mPassportImsDiagWindowStart = 0;
++    private int mPassportImsDiagCount = 0;
++    private int mPassportImsDiagDropped = 0;
++
++    // Off in the daily build. Only an internal lab build sets ro.passport.ims_diag=1 at build
++    // time; there is no runtime switch, so the shipped build never emits these lines.
++    private static final boolean PASSPORT_IMS_DIAG_ENABLED =
++            android.os.SystemProperties.getBoolean("ro.passport.ims_diag", false);
++
++    private void passportImsDiag(String event, @ImsFeature.FeatureType int imsFeature,
++            int callbackSubId, Object callback, String extra) {
++        if (!PASSPORT_IMS_DIAG_ENABLED) return;
++        long now = android.os.SystemClock.elapsedRealtime();
++        if (now - mPassportImsDiagWindowStart > PASSPORT_IMS_DIAG_WINDOW_MS) {
++            if (mPassportImsDiagDropped > 0) {
++                android.util.Log.i(PASSPORT_IMS_DIAG_TAG, "phone=" + mPhone.getPhoneId()
++                        + " dropped=" + mPassportImsDiagDropped);
++            }
++            mPassportImsDiagWindowStart = now;
++            mPassportImsDiagCount = 0;
++            mPassportImsDiagDropped = 0;
++        }
++        if (++mPassportImsDiagCount > PASSPORT_IMS_DIAG_MAX_PER_WINDOW) {
++            mPassportImsDiagDropped++;
++            return;
++        }
++        android.telephony.ServiceState ss = mPhone.getServiceState();
++        String rat = ss == null ? "null" : ("voice="
++                + android.telephony.TelephonyManager.getNetworkTypeName(
++                        ss.getVoiceNetworkType())
++                + " data=" + android.telephony.TelephonyManager.getNetworkTypeName(
++                        ss.getDataNetworkType())
++                + " vreg=" + ss.getState() + " dreg=" + ss.getDataRegistrationState());
++        android.util.Log.i(PASSPORT_IMS_DIAG_TAG, "phone=" + mPhone.getPhoneId()
++                + " event=" + event + " feature=" + DataUtils.imsFeatureToString(imsFeature)
++                + " cbSub=" + callbackSubId + " curSub=" + mSubId
++                + " cb=" + (callback == null ? "null"
++                        : Integer.toHexString(System.identityHashCode(callback)))
++                + " " + rat + (extra.isEmpty() ? "" : " " + extra));
++    }
++
+     /**
+      * Register for IMS feature registration state.
+      *
+@@ -2733,6 +2781,9 @@ public class DataNetworkController extends Handler {
+                     public void onRegistered(@NonNull ImsRegistrationAttributes attributes) {
+                         log("IMS " + DataUtils.imsFeatureToString(imsFeature)
+                                 + " registered. Attributes=" + attributes);
++                        passportImsDiag("registered", imsFeature, subId, this,
++                                "transport=" + AccessNetworkConstants.transportTypeToString(
++                                        attributes.getTransportType()));
+                         mRegisteredImsFeaturesTransport.put(
+                                 imsFeature, attributes.getTransportType());
+                     }
+@@ -2741,6 +2792,8 @@ public class DataNetworkController extends Handler {
+                     public void onUnregistered(@NonNull ImsReasonInfo info) {
+                         log("IMS " + DataUtils.imsFeatureToString(imsFeature)
+                                 + " deregistered. Info=" + info);
++                        passportImsDiag("deregistered", imsFeature, subId, this,
++                                "code=" + info.getCode() + " extra=" + info.getExtraCode());
+                         mRegisteredImsFeaturesTransport.delete(imsFeature);
+                         evaluatePendingImsDeregDataNetworks();
+                     }
+@@ -2762,6 +2815,7 @@ public class DataNetworkController extends Handler {
+ 
+             // Store the callback so that we can unregister in the future.
+             mImsFeatureRegistrationCallbacks.put(imsFeature, callback);
++            passportImsDiag("reg-callback-registered", imsFeature, subId, callback, "");
+             log("Successfully register " + DataUtils.imsFeatureToString(imsFeature)
+                     + " registration state. subId=" + subId);
+         } catch (ImsException e) {
+@@ -2791,6 +2845,7 @@ public class DataNetworkController extends Handler {
+             }
+             log("Successfully unregistered " + DataUtils.imsFeatureToString(imsFeature)
+                     + " registration state. subId=" + subId);
++            passportImsDiag("reg-callback-unregistered", imsFeature, subId, oldCallback, "");
+             mImsFeatureRegistrationCallbacks.remove(imsFeature);
+         }
+     }
+@@ -2806,12 +2861,15 @@ public class DataNetworkController extends Handler {
+                     imsFeature -> new ImsStateCallback() {
+                         @Override
+                         public void onUnavailable(int reason) {
++                            passportImsDiag("state-unavailable", imsFeature, subId, this,
++                                    "reason=" + reason);
+                             // Unregister registration state update when IMS service is unbound.
+                             unregisterImsFeatureRegistrationState(subId, imsFeature);
+                         }
+ 
+                         @Override
+                         public void onAvailable() {
++                            passportImsDiag("state-available", imsFeature, subId, this, "");
+                             mImsFeaturePackageName.put(imsFeature, ImsResolver.getInstance()
+                                     .getConfiguredImsServicePackageName(mPhone.getPhoneId(),
+                                             imsFeature));

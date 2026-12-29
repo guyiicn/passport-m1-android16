@@ -1,0 +1,82 @@
+--- a/services/core/Android.bp
++++ b/services/core/Android.bp
+@@ -251,6 +251,7 @@
+         "android.adpf.sessionmanager_aidl-java",
+         "uprobestats_flags_java_lib",
+         "clipboard_flags_lib",
++        "vendor.samsung.hardware.sysinput-V1.2-java", // HIDL
+         "aconfig_adbdauth_flags_java_lib",
+         "AvfBuildFlags",
+         "vendor.aospa.biometrics.face",
+--- a/services/core/java/com/android/server/display/LocalDisplayAdapter.java
++++ b/services/core/java/com/android/server/display/LocalDisplayAdapter.java
+@@ -38,6 +38,7 @@
+ import android.os.SystemProperties;
+ import android.os.Trace;
+ import android.util.DisplayUtils;
++import android.util.Log;
+ import android.util.LongSparseArray;
+ import android.util.Slog;
+ import android.util.SparseArray;
+@@ -62,6 +63,8 @@
+ import com.android.server.display.notifications.DisplayNotificationManager;
+ import com.android.server.lights.LightsManager;
+ import com.android.server.lights.LogicalLight;
++
++import vendor.samsung.hardware.sysinput.V1_1.ISehSysInputDev;
+ 
+ import java.io.PrintWriter;
+ import java.util.ArrayList;
+@@ -257,6 +260,8 @@
+ 
+         private DisplayEventReceiver.FrameRateOverride[] mFrameRateOverrides =
+                 new DisplayEventReceiver.FrameRateOverride[0];
++        private boolean triedSamsungHal = false;
++        private ISehSysInputDev samsungSysinput = null;
+ 
+         LocalDisplayDevice(IBinder displayToken, long physicalDisplayId,
+                 SurfaceControl.StaticDisplayInfo staticDisplayInfo,
+@@ -960,10 +965,26 @@
+                             }
+                         }
+ 
++                        if (!triedSamsungHal) {
++                            triedSamsungHal = true;
++                            try {
++                                samsungSysinput = ISehSysInputDev.getService();
++                            } catch(Throwable t) {}
++                        }
+                         final int mode = getPowerModeForState(state);
+                         Trace.traceBegin(Trace.TRACE_TAG_POWER, "setDisplayState("
+                                 + "id=" + physicalDisplayId
+                                 + ", state=" + Display.stateToString(state) + ")");
++
++                        if (samsungSysinput != null) {
++                            try {
++                                Log.d("PHH", "setTspEnable 1, " + state + ", true");
++                                samsungSysinput.setTspEnable(1, state, true);
++                            } catch(Throwable t) {
++                                Log.d("PHH", "Failed settings tsp enable", t);
++                            }
++                        }
++
+                         try {
+                             final long start = SystemClock.uptimeMillis();
+                             mSurfaceControlProxy.setDisplayPowerMode(token, mode);
+@@ -973,6 +994,16 @@
+                         } finally {
+                             Trace.traceEnd(Trace.TRACE_TAG_POWER);
+                         }
++
++                        if (samsungSysinput != null) {
++                            try {
++                                Log.d("PHH", "setTspEnable 1, " + state + ", false");
++                                samsungSysinput.setTspEnable(1, state, false);
++                            } catch(Throwable t) {
++                                Log.d("PHH", "Failed settings tsp enable", t);
++                            }
++                        }
++
+                         setCommittedState(state);
+ 
+                         // If we're entering a suspended (but not OFF) power state and we

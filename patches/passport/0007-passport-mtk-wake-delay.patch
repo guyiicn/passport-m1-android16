@@ -1,0 +1,23 @@
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -6192,6 +6192,20 @@ void SurfaceFlinger::setPhysicalDisplayPowerMode(const sp<DisplayDevice>& display,
+     using OptimizationPolicy = gui::ISurfaceComposer::OptimizationPolicy;
+     if (currentMode == hal::PowerMode::OFF) {
+         // Turn on the display
++        // Some Android 12-era MediaTek DRM stacks return from system resume before the
++        // display pipeline is ready for the first atomic modeset. Calling the legacy HWC
++        // immediately can then block forever in drmModeAtomicCommit(). Keep this opt-in and
++        // product-scoped: modern devices must not pay the wake latency.
++        if (isInternalDisplay && mode == hal::PowerMode::ON) {
++            const int wakeDelayMs = std::clamp(
++                    base::GetIntProperty("ro.surface_flinger.legacy_mtk_wake_delay_ms"s, 0),
++                    0, 2000);
++            if (wakeDelayMs > 0) {
++                ALOGI("Delaying legacy MTK internal-display wake by %d ms", wakeDelayMs);
++                usleep(static_cast<useconds_t>(wakeDelayMs) * 1000U);
++            }
++        }
++
+         const auto frontInternalDisplay = getFrontInternalDisplayLocked();
+ 
+         // Detects the new front internal display when the inner or outer display of a foldable is

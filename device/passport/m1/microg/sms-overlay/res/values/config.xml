@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Passport-M1 microG product: default SMS role holder on a clean first boot.
+         RoleController only uses this when the role has no holder, so an SMS app the
+         user already chose (retained userdata) is kept. -->
+    <string name="config_defaultSms" translatable="false">org.fossify.messages</string>
+</resources>

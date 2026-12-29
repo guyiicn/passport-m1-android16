@@ -1,0 +1,28 @@
+--- a/media/libmedia/MediaProfiles.cpp
++++ b/media/libmedia/MediaProfiles.cpp
+@@ -1043,6 +1043,11 @@
+                 }
+             sInstance = createInstanceFromXmlFile(value);
+         }
++        if (sInstance == NULL) {
++            ALOGW("Failed to create media profiles from XML. "
++                    "Using the default instance instead.");
++            sInstance = createDefaultInstance();
++        }
+         CHECK(sInstance != NULL);
+         sInstance->checkAndAddRequiredProfilesIfNecessary();
+         sIsInitialized = true;
+@@ -1284,8 +1289,11 @@
+ /*static*/ MediaProfiles*
+ MediaProfiles::createInstanceFromXmlFile(const char *xml)
+ {
+-    FILE *fp = NULL;
+-    CHECK((fp = fopen(xml, "r")));
++    FILE *fp = fopen(xml, "r");
++    if (fp == NULL) {
++        ALOGE("failed to open media profiles file '%s'", xml);
++        return NULL;
++    }
+ 
+     XML_Parser parser = ::XML_ParserCreate(NULL);
+     CHECK(parser != NULL);

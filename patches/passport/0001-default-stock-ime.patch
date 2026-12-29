@@ -1,0 +1,62 @@
+diff --git a/services/core/java/com/android/server/inputmethod/InputMethodInfoUtils.java b/services/core/java/com/android/server/inputmethod/InputMethodInfoUtils.java
+index cc07da98c..973796592 100644
+--- a/services/core/java/com/android/server/inputmethod/InputMethodInfoUtils.java
++++ b/services/core/java/com/android/server/inputmethod/InputMethodInfoUtils.java
+@@ -185,7 +185,22 @@ final class InputMethodInfoUtils {
+                             true /* checkCountry */, SUBTYPE_MODE_ANY)
+                     .fillAuxiliaryImes(imis, context);
+         }
+-        return builder.build();
++        final ArrayList<InputMethodInfo> result = builder.build();
++        final String passportDefault = android.os.SystemProperties.get(
++                "ro.passport.default_ime", "");
++        if (!passportDefault.isEmpty()) {
++            for (InputMethodInfo imi : imis) {
++                if (imi.isSystem() && passportDefault.equals(imi.getId())) {
++                    // Passport: enable only the device keyboard by default. Other system IMEs
++                    // (AOSP LatinIME, Google voice typing) stay installed but start disabled;
++                    // users can enable them in Settings.
++                    final ArrayList<InputMethodInfo> passportOnly = new ArrayList<>(1);
++                    passportOnly.add(imi);
++                    return passportOnly;
++                }
++            }
++        }
++        return result;
+     }
+ 
+     static ArrayList<InputMethodInfo> getDefaultEnabledImes(
+@@ -242,6 +257,16 @@ final class InputMethodInfoUtils {
+ 
+     static InputMethodInfo getMostApplicableDefaultIME(
+             @Nullable List<InputMethodInfo> enabledImes) {
++        final String passportDefault = android.os.SystemProperties.get(
++                "ro.passport.default_ime", "");
++        if (!passportDefault.isEmpty() && enabledImes != null) {
++            for (InputMethodInfo imi : enabledImes) {
++                if (imi.isSystem() && passportDefault.equals(imi.getId())) {
++                    return imi;
++                }
++            }
++        }
++
+         if (enabledImes == null || enabledImes.isEmpty()) {
+             ProtoLog.d(IMMS_DEBUG, "getMostApplicableDefaultIME: enabledIMEs are empty");
+             return null;
+diff --git a/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java b/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java
+index 68541bc73..95636d137 100644
+--- a/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java
++++ b/services/core/java/com/android/server/inputmethod/InputMethodManagerService.java
+@@ -1351,6 +1351,12 @@ public final class InputMethodManagerService implements IInputMethodManagerImpl.
+         String selectedMethodId = bindingController.getSelectedMethodId();
+         final InputMethodSettings settings = InputMethodSettingsRepository.get(userId);
+         final InputMethodInfo selectedImi = settings.getMethodMap().get(selectedMethodId);
++        // Passport's preferred IME is an initial default, not a boot-time override.
++        // Preserve a valid later selection, including another system keyboard.
++        if (selectedImi != null && !android.os.SystemProperties.get(
++                "ro.passport.default_ime", "").isEmpty()) {
++            return;
++        }
+         if (selectedImi != null && !selectedImi.isSystem()) {
+             return;
+         }

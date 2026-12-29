@@ -1,0 +1,43 @@
+diff -ru a/src/java/com/android/internal/telephony/GsmCdmaPhone.java b/src/java/com/android/internal/telephony/GsmCdmaPhone.java
+--- a/src/java/com/android/internal/telephony/GsmCdmaPhone.java	2026-12-29 11:41:31.533172702 +0800
++++ b/src/java/com/android/internal/telephony/GsmCdmaPhone.java	2026-12-29 11:41:31.569952662 +0800
+@@ -4168,6 +4168,13 @@
+         int[] nrAvailabilities = config.getIntArray(
+                 CarrierConfigManager.KEY_CARRIER_NR_AVAILABILITIES_INT_ARRAY);
+         mIsCarrierNrSupported = !ArrayUtils.isEmpty(nrAvailabilities);
++        long limit = config.getLong("passport_carrier_network_types_bitmask_long", -1);
++        if (limit != mPassportCarrierNetworkTypes) {
++            logd("Passport carrier network types limit: "
++                    + (limit > 0 ? TelephonyManager.convertNetworkTypeBitmaskToString(limit)
++                            : "none"));
++            mPassportCarrierNetworkTypes = limit;
++        }
+     }
+ 
+     private void updateVoNrSettings(@NonNull PersistableBundle config) {
+diff -ru a/src/java/com/android/internal/telephony/Phone.java b/src/java/com/android/internal/telephony/Phone.java
+--- a/src/java/com/android/internal/telephony/Phone.java	2026-12-29 11:41:31.532820704 +0800
++++ b/src/java/com/android/internal/telephony/Phone.java	2026-12-29 11:41:31.569608643 +0800
+@@ -488,6 +488,11 @@
+     private static final String ALLOWED_NETWORK_TYPES_TEXT_TEST = "test";
+     private static final int INVALID_ALLOWED_NETWORK_TYPES = -1;
+     protected boolean mIsCarrierNrSupported = false;
++    // Passport-M1 (0021): optional carrier-config network-type limit for the current SIM
++    // ("passport_carrier_network_types_bitmask_long"); <= 0 means no limit. Re-read on every
++    // carrier config change, so it follows the SIM in this slot and never touches the user's
++    // stored preference.
++    protected long mPassportCarrierNetworkTypes = -1;
+     protected boolean mIsAllowedNetworkTypesLoadedFromDb = false;
+     private boolean mUnitTestMode;
+ 
+@@ -2316,6 +2321,10 @@
+         if (!mIsCarrierNrSupported) {
+             allowedNetworkTypes &= ~TelephonyManager.NETWORK_TYPE_BITMASK_NR;
+         }
++        if (mPassportCarrierNetworkTypes > 0
++                && (allowedNetworkTypes & mPassportCarrierNetworkTypes) != 0) {
++            allowedNetworkTypes &= mPassportCarrierNetworkTypes;
++        }
+         if (m2gAdminUpdater.isCellular2gDisabled()) {
+             logd("SubId " + getSubId()
+                     + " disabling 2g in getEffectiveAllowedNetworkTypes according to admin user "
