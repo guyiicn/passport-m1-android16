@@ -1,12 +1,12 @@
 # Passport-M1 flashing guide for Linux / WSL2 terminal agents
 
-[简体中文](zh-CN.md) · **Local draft, not a release authorization.** Use only release-specific manifests, authorized tools and signed firmware. Keep Verified Boot enabled.
+[简体中文](zh-CN.md) · **This is the official flashing guide of the repository.** Run it only on a supported Linux host; keep Verified Boot enabled.
 
 ## 1. Host and device support
 
 - **Native Linux:** tested on Manjaro with SP Flash Tool 5.2152 and the original download agent for the handset. Prefer a direct USB port and reliable data cable.
 - **WSL2:** no full write-and-readback run has been validated. Check Windows USB enumeration (for example, `usbipd list`) and guest enumeration (`lsusb`). Power-off can change the USB identity and disconnect passthrough. If the correct device cannot be monitored throughout the connection cycle, stop and use native Linux. Never experiment with reattachment during a write. WSL1 is outside this guide.
-- **Hardware:** match the device variant and signed release manifest, not the marketing model or USB ID alone. The tested old and new M1 units have different DTBO/vendor baselines. Use a matching authorized factory recovery set. Do not copy another handset's device-specific partitions.
+- **Hardware:** use the images and manifests published by this repository, not the marketing model or USB ID alone. Keep a matching authorized factory recovery set. Do not copy another handset's device-specific partitions.
 
 ## 2. Preflight and authorization
 
@@ -35,15 +35,14 @@
 | “100%” followed by missing or stopped readback | Transfer completion, confirmed write, full readback, byte comparison and a successful boot are separate facts. Report the last completed stage and do not wipe. |
 | Download Manager crashes after retaining data | The observed message was `Can't downgrade database from version 116 to 114`. Clearing only Download Manager app data restored provider queries. Explain loss of history and pending jobs, suggest backup and get separate permission. A live download still needs testing. |
 
-## 5. r11 runtime limits
+## 5. r12-test field-test status (2026-12-29/31)
 
-The original r11 booted on the tested new M1 after a complete verified flash. This is not release qualification. microG compatibility packages are not Google Play certification; do not promise Google Pay, Integrity, DRM, banking, application logins or push. BlackBerry v530 was verified as the r11 input configuration, not as a visually tested one-row panel in every situation; v532's three-row layout is not the target. WeChat activation was observed with retained data, not QR login or a clean start. SIM / IMS / calls / SMS / mobile data are pending. One USB charging snapshot passed; that is not a fast-charging or Health HAL fallback claim.
+`r12test-newm1` completed a full flash, byte-verified readback, an authorized wipe and clean first boot on an M1 handset, followed by a day of field testing: dual China Mobile SIMs (both-direction audio, SMS, data) and China Unicom single SIM (calls, SMS, data, LTE-only) verified by the owner — no Unicom 5G claim; China Telecom untested. Display/touch, v530 keyboard bar, Wi-Fi, camera, Bluetooth, sensors, GPS, audio and face unlock (after re-enrollment) working; **no NFC hardware**; fly-typing not implemented; charging verified in one scenario only. Verified Boot green, dm-verity enforcing, wallpaper and version pages screenshot-verified. Still honest: Settings shows 内核版本 “无法获取” (4.19.321+ via ADB); vendor patch string is the stock 2023-06 baseline; microG is not Google certification — no Pay/Integrity/DRM/banking/push promises; legacy SMS DBs preserved, not imported; root and first-boot ADB root on by default (maintainer decision, reviewer disagreement recorded).
 
-## 6. r12-test microG candidate: bundled apps, wallpaper and first boot
+## 6. r12-test bundled apps and wallpaper (published with v0.1.0-test)
 
-**Added to source only; not yet built, flashed or validated.** See the [bilingual third-party app notice](../../NOTICE.md) for the original APK sources, corresponding source code, signatures and license requirements. Apply these checks to the exact built candidate before release.
+APK origins, signatures and licenses: `NOTICE.md` and `prebuilt/FETCH.md` in the repository root (published with v0.1.0-test; first-boot display and role behavior verified).
 
-- **Fossify Messages 1.10.3** is intended to be the default SMS app on a clean boot. Confirm that Android assigns the SMS role without ADB/root setup and that a retained-data upgrade preserves the user's existing choice. AOSP Messaging remains available as a fallback. The app change does not migrate the old SMS database; validate preservation and migration separately.
-- **DAVx⁵ 4.5.24.1-ose** is an optional, non-privileged CardDAV/CalDAV sync tool from F-Droid. It does not replace the system Contacts app or Etar Calendar. Verify that the APK in the image matches the documented hash and original signer, that no DAVx⁵ account, OAuth grant, sync or app permissions are preconfigured on clean boot, and that a retained-data upgrade preserves an existing same-signer installation's accounts and settings.
-- To try Google sync, open DAVx⁵, choose **+ → Google Contacts / Calendar**, sign in yourself on Google's official page, and enable only the address books or calendars you want. Do not bypass security warnings. Google may refuse OAuth authorization, Google contact labels do not sync, and successful Google sync has not been verified on this candidate. A manual sync result is not a release guarantee.
-- **Passport Noir 03 (1440 × 1441)** is the proposed clean-first-boot Home wallpaper, supplied by a static overlay rather than a first-boot script. Verify that all three image resources match the approved JPEG, then check framing during Home page swipes, opening the app drawer, rotation and small/large display sizes; the phone in the lower right must stay in frame without stretching. The ROM does not set a separate lock-screen image; record what Android shows. On a retained-data upgrade, verify that previously chosen Home and lock-screen wallpapers are preserved. Include the attribution and license links from the notice with any distributed build.
+- **Fossify Messages 1.10.3**: clean-first-boot default SMS app via the product overlay (no ADB/root); AOSP Messaging kept as fallback. Legacy SMS databases preserved fail-closed, never auto-imported (patch 0019).
+- **DAVx⁵ 4.5.24.1-ose**: optional CardDAV/CalDAV sync; nothing preconfigured; does not replace Contacts or Etar. Google sign-in happens on Google's page and may be refused; never bypass security warnings.
+- **Passport Noir 03 (1440 × 1441)**: clean-first-boot default wallpaper via a static overlay; screenshot-verified framing. The lock screen is not set separately.
