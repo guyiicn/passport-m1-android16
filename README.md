@@ -49,6 +49,39 @@ See [docs/flash-agent/en.md](docs/flash-agent/en.md) for the full procedure, pro
 - KernelSU (kernel side: rsuntk/KernelSU `078583be`; manager: a tiann/KernelSU CI build installed at first boot into `/data/app`) — root and first-boot ADB root are **on by default** (maintainer decision; see Known limitations).
 - Legacy incompatible SMS databases (vendor `user_version=670020`) are preserved fail-closed into `mmssms.db.legacy-<ver>/` with SHA-256 manifests; old messages are **not** auto-imported.
 
+## Added apps (vs the stock system)
+
+| App | Package | Version | Role |
+|---|---|---|---|
+| microG Services | com.google.android.gms | 0.3.19.252432 | open-source Play-services replacement (Apache-2.0) |
+| microG Companion | com.android.vending | 0.3.19.52225 | open-source Play Store front-end (Apache-2.0) |
+| Aurora Store | com.aurora.store | 4.8.6 | store client (GPL-3.0+) |
+| Droid-ify | com.looker.droidify | 0.7.8 | F-Droid client (GPL-3.0+) |
+| Obtainium | dev.imranr.obtainium.fdroid | 1.7.4 | build-channel installer (GPL-3.0) |
+| ntfy | io.heckel.ntfy | 1.25.2 | push/notification client (Apache-2.0) |
+| Fossify Messages | org.fossify.messages | 1.10.3 | **default SMS app** on clean boot, via product overlay (GPL-3.0) |
+| DAVx⁵ | at.bitfire.davdroid | 4.5.24.1-ose | optional CardDAV/CalDAV sync; nothing preconfigured (GPL-3.0) |
+| KernelSU manager | me.weishu.kernelsu | v3.3.1-64-g6e2a78db | installed at first boot into `/data/app` (GPL-3.0) |
+
+Retained from the stock/AOSP side: AOSP Messaging (SMS fallback), the stock-derived **BlackBerry IME** (re-signed; provides the Passport one-row bar), and Etar/Contacts. Private-test additions (self-supplied, not in this repository): WeChat 8.0.80 with its tablet-mode automation (wxpad, NeoZygisk, Vector). Sources, hashes and signatures: [`NOTICE.md`](NOTICE.md) and `device/passport/m1/prebuilt/*/SOURCES.md`.
+
+## Hardware support status
+
+Honest status on the reference new-M1 handset; "verified" means observed on this exact build or recorded during the r11→r12 runs. Everything unlisted is untested.
+
+| Function | Status | Basis |
+|---|---|---|
+| Display / touch | ✅ verified | normal operation and screenshots across r11/r12 |
+| Physical keyboard, v530 one-row bar | ✅ verified | runtime audit + user reports |
+| Wi-Fi | ✅ verified | r11 runtime audit |
+| USB charging (one scenario) | ✅ single snapshot | icon/state only — **no fast-charge claim** |
+| SMS receive | ✅ on r11 (user + radio logs); 🔄 re-testing on r12 | day-test in progress |
+| Mobile data / VoLTE / calls / dual-SIM | 🔄 acceptance testing in progress | Unicom is LTE-only on this build (policy); no Unicom 5G |
+| Camera, NFC, Bluetooth, sensors, GPS, audio | ❓ not re-verified on r12 | drivers carried over; earlier kernel iterations captured them booting, but this build has no test passes yet |
+| Face / fingerprint unlock | ⚠ must be re-enrolled after a clean boot | observed: face unlock failed until PIN re-setup |
+| Google Pay / DRM-L1 / banking / SafetyNet-style checks | ❌ not supported claims | microG is not Google certification |
+| OTA updates | ❌ none | images are flashed manually |
+
 ## Known limitations / honest caveats
 
 - SIM/voice/SMS/mobile-data full acceptance testing is in progress; until every advertised combination passes under default settings, this build is **not** claimed as "insert SIM and it works". No test SIM → no support claim.
@@ -63,6 +96,8 @@ WeChat, the stock BlackBerry IME APK, MediaTek IMS, and the stock vendor/system 
 ## Kernel source
 
 The kernel (4.19.321+ “fb19”, GPL-2.0, KernelSU kernel side from rsuntk/KernelSU `078583be`) lives in the companion repository **[guyiicn/passport-m1-kernel](https://github.com/guyiicn/passport-m1-kernel)** — corresponding source for the kernel binary in `boot_a`.
+
+**Kernel upgrade vs stock:** the handset shipped with Linux **4.14.186**; this ROM runs **4.19.321+ (“fb19”)** — the Xiaomi mt6877 `lineage-21` 4.19.321 base (`e01b96d7…`) plus local changes (Truly ILI9881P panel, Synaptics DSX touch, sensors, charger, panic/probe pstore hooks, watchdog compat, KernelSU UAPI-6 support). The manager/manager-kernel pairing and the rebuild status are documented in the kernel repository; reproducibility from a fresh checkout is **not verified** yet.
 
 ## Screenshots
 

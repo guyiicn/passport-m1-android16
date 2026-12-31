@@ -49,6 +49,39 @@
 - KernelSU（内核侧 rsuntk/KernelSU `078583be`；manager 为 tiann/KernelSU 的 CI 构建，首启安装到 `/data/app`）——root 与首启 ADB root **默认开启**（维护者决定，见已知限制）。
 - 不兼容的旧短信库（vendor `user_version=670020`）以 fail-closed 方式原样保留到 `mmssms.db.legacy-<版本>/`，带 SHA-256 清单；**不自动导入**旧短信。
 
+## 新增应用（相对原厂系统）
+
+| 应用 | 包名 | 版本 | 角色 |
+|---|---|---|---|
+| microG Services | com.google.android.gms | 0.3.19.252432 | 开源 Play 服务替代（Apache-2.0） |
+| microG Companion | com.android.vending | 0.3.19.52225 | 开源商店前端（Apache-2.0） |
+| Aurora Store | com.aurora.store | 4.8.6 | 商店客户端（GPL-3.0+） |
+| Droid-ify | com.looker.droidify | 0.7.8 | F-Droid 客户端（GPL-3.0+） |
+| Obtainium | dev.imranr.obtainium.fdroid | 1.7.4 | 构建渠道安装器（GPL-3.0） |
+| ntfy | io.heckel.ntfy | 1.25.2 | 推送/通知客户端（Apache-2.0） |
+| Fossify Messages | org.fossify.messages | 1.10.3 | 干净首启**默认短信应用**，经产品 overlay 设置（GPL-3.0） |
+| DAVx⁵ | at.bitfire.davdroid | 4.5.24.1-ose | 可选 CardDAV/CalDAV 同步；不预设任何账号（GPL-3.0） |
+| KernelSU manager | me.weishu.kernelsu | v3.3.1-64-g6e2a78db | 首启安装到 `/data/app`（GPL-3.0） |
+
+保留原厂/AOSP 侧：AOSP 短信（备用）、原厂派生并重签名的**黑莓输入法**（提供 Passport 单行栏）、Etar 和联系人。私测新增（自备，不在本仓库）：微信 8.0.80 及其平板自动化（wxpad、NeoZygisk、Vector）。来源、哈希与签名见 [`NOTICE.md`](NOTICE.md) 和 `device/passport/m1/prebuilt/*/SOURCES.md`。
+
+## 硬件支持状态
+
+以参考新 M1 实机为准；“已验证”指在本构建或 r11→r12 记录中实际观察到。未列出的项均未测试。
+
+| 功能 | 状态 | 依据 |
+|---|---|---|
+| 屏幕 / 触摸 | ✅ 已验证 | r11/r12 正常使用与截图 |
+| 物理键盘 v530 单行栏 | ✅ 已验证 | 运行审计与用户确认 |
+| Wi-Fi | ✅ 已验证 | r11 运行审计 |
+| USB 充电（单一场景） | ✅ 单次快照 | 仅图标/状态——**不声明快充** |
+| 短信接收 | ✅ r11（用户+无线日志）；🔄 r12 重测中 | 一日测试进行中 |
+| 移动数据 / VoLTE / 通话 / 双卡 | 🔄 验收测试进行中 | 本构建联通仅 LTE（策略）；不支持联通 5G |
+| 相机、NFC、蓝牙、传感器、GPS、音频 | ❓ r12 未复测 | 驱动沿用；更早内核迭代记录过正常启动，但本构建尚无测试通过 |
+| 人脸 / 指纹解锁 | ⚠ 干净首启后需重新录入 | 实测：重新设置 PIN 前人脸解锁失败 |
+| Google Pay / DRM-L1 / 银行 / SafetyNet 类检查 | ❌ 不支持声明 | microG 不等于 Google 认证 |
+| OTA 更新 | ❌ 无 | 镜像需手动刷写 |
+
 ## 已知限制 / 如实说明
 
 - SIM/通话/短信/移动数据全套验收进行中；在默认设置下所有声明的组合通过之前，本构建**不称**「插卡即用」。没有测试卡的组合不做支持声明。
@@ -63,6 +96,8 @@
 ## 内核源码
 
 内核（4.19.321+「fb19」，GPL-2.0，KernelSU 内核侧来自 rsuntk/KernelSU `078583be`）在配套仓库 **[guyiicn/passport-m1-kernel](https://github.com/guyiicn/passport-m1-kernel)** —— `boot_a` 中内核二进制的对应源码。
+
+**相对原厂的内核升级：** 原机为 Linux **4.14.186**；本 ROM 运行 **4.19.321+（“fb19”）**——以小米 mt6877 `lineage-21` 4.19.321 基线（`e01b96d7…`）加本地改动（Truly ILI9881P 屏幕面板、Synaptics DSX 触摸、传感器、充电、panic/probe pstore 钩子、看门狗兼容、KernelSU UAPI-6 支持）。manager 与内核侧的搭配及重建状态见内核仓库；全新检出重建的可复现性**未验证**。
 
 ## 截图
 
