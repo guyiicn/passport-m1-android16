@@ -75,16 +75,20 @@ Honest status on the reference new-M1 handset; "verified" means observed on this
 | Physical keyboard, v530 one-row bar | ✅ verified | runtime audit + user reports |
 | Wi-Fi | ✅ verified | r11 runtime audit |
 | USB charging (one scenario) | ✅ single snapshot | icon/state only — **no fast-charge claim** |
+| Camera, Bluetooth, sensors, GPS, audio | ✅ user-verified on this build (2026-12-29 day test) | working per owner's report |
+| **NFC** | ❌ **no NFC hardware in this handset** | no NFC controller present — do not expect NFC features |
+| Face unlock | ✅ working after re-enrollment | user-verified; biometrics must be re-enrolled after a clean boot |
+| Keyboard text sliding (“fly-typing”) | ❌ not implemented | the fly-typing / key-glide input feature is not in this build |
+| Mobile data / VoLTE / calls / dual SIM (China Mobile ×2) | ✅ user-verified on this build (2026-12-29 day test) | dual China Mobile SIMs tested: calls, SMS and data working |
+| China Unicom | ✅ works in **LTE-only** mode | policy limits Unicom (carrier ID 1436) to LTE; no Unicom 5G |
+| China Telecom | ❓ not tested | no test SIM — no support claim |
 | SMS receive | ✅ on r11 (user + radio logs); 🔄 re-testing on r12 | day-test in progress |
-| Mobile data / VoLTE / calls / dual-SIM | 🔄 acceptance testing in progress | Unicom is LTE-only on this build (policy); no Unicom 5G |
-| Camera, NFC, Bluetooth, sensors, GPS, audio | ❓ not re-verified on r12 | drivers carried over; earlier kernel iterations captured them booting, but this build has no test passes yet |
-| Face / fingerprint unlock | ⚠ must be re-enrolled after a clean boot | observed: face unlock failed until PIN re-setup |
 | Google Pay / DRM-L1 / banking / SafetyNet-style checks | ❌ not supported claims | microG is not Google certification |
 | OTA updates | ❌ none | images are flashed manually |
 
 ## Known limitations / honest caveats
 
-- SIM/voice/SMS/mobile-data full acceptance testing is in progress; until every advertised combination passes under default settings, this build is **not** claimed as "insert SIM and it works". No test SIM → no support claim.
+- SIM status is per-carrier: China Mobile dual-SIM (calls/SMS/data) and China Unicom LTE-only (calls/SMS/data per owner's 2026-12-29 day test) are owner-verified; China Telecom untested. Re-test after OTA-like changes before claiming support.
 - The Settings "About" page shows 内核版本 “无法获取”; the kernel is 4.19.321+ (check via ADB). Vendor security patch string shows the stock 2023-06 baseline.
 - microG is not Google Play certification: no Pay/Integrity/DRM/banking/push guarantees.
 - KernelSU root and first-boot ADB root are **enabled by default** (maintainer decision 2026-12-29; release reviewer recommended off — disagreement recorded). Treat always-on root as a deliberate security risk; prefer opt-in flags when building for others.
