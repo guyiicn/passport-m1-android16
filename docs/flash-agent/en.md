@@ -35,7 +35,11 @@
 | “100%” followed by missing or stopped readback | Transfer completion, confirmed write, full readback, byte comparison and a successful boot are separate facts. Report the last completed stage and do not wipe. |
 | Download Manager crashes after retaining data | The observed message was `Can't downgrade database from version 116 to 114`. Clearing only Download Manager app data restored provider queries. Explain loss of history and pending jobs, suggest backup and get separate permission. A live download still needs testing. |
 
-## 5. r12-test field-test status (2026-12-29/31)
+## 5. r12-test field-test status (2026-12-29/31) and the kernel upgrade
+
+**Kernel upgrade:** the handset shipped with Linux **4.14.186**; this ROM upgrades to **4.19.321+ (“fb19”)** — the Xiaomi mt6877 lineage-21 4.19.321 base plus Passport local changes (Truly ILI9881P panel, Synaptics DSX touch, TCA8418 keyboard, sensors, Passport charging, KernelSU UAPI-6 support). Corresponding source (GPL-2.0) is published at [passport-m1-kernel](https://github.com/guyiicn/passport-m1-kernel); the build script is being reconstructed and reproducibility from a fresh checkout is **not verified**. After the upgrade, display, touch, keyboard, Wi-Fi, camera, sensors, charging and standby/wake were field-tested working.
+
+
 
 `r12test-newm1` completed a full flash, byte-verified readback, an authorized wipe and clean first boot on an M1 handset, followed by a day of field testing: dual China Mobile SIMs (both-direction audio, SMS, data) and China Unicom single SIM (calls, SMS, data, LTE-only) verified by the owner — no Unicom 5G claim; China Telecom untested. Display/touch, v530 keyboard bar, Wi-Fi, camera, Bluetooth, sensors, GPS, audio and face unlock (after re-enrollment) working; **no NFC hardware**; fly-typing not implemented; charging verified in one scenario only. Verified Boot green, dm-verity enforcing, wallpaper and version pages screenshot-verified. Still honest: Settings shows 内核版本 “无法获取” (4.19.321+ via ADB); vendor patch string is the stock 2023-06 baseline; microG is not Google certification — no Pay/Integrity/DRM/banking/push promises; legacy SMS DBs preserved, not imported; root and first-boot ADB root on by default (maintainer decision, reviewer disagreement recorded).
 
