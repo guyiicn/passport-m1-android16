@@ -46,10 +46,6 @@ Then flash as in Agent guide 1 — and never skip the full-readback verification
 
 - **Not a signed, redistributable binary release.** The build embeds stock vendor components and vendor IMS; redistribution permission is not resolved, and the displayed `release-keys` label does not reflect production signing. Obtain your own legally acquired copies of those components to build.
 
-## Hardware warning
-
-The old and new M1 units share marketing names but have **different DTBO/vendor baselines**. Images built here target the new M1 (`vbmeta_a` carries the new-unit dtbo digest). Never flash by marketing name or USB ID alone.
-
 ## Flashing summary
 
 Only **Download Only** with the original SP Flash Tool + download agent, writing exactly five A-slot partitions: `boot_a`, `vbmeta_a`, `vbmeta_system_a`, `vbmeta_vendor_a`, `super`. `super` is shared across slots and replacing it can change the logical B-slot layout. Full byte-compared readback of all five partitions plus PGPT is required before calling a flash successful. Never Format All / Firmware Upgrade; never write `preloader`, LK, `misc`, `seccfg`, calibration/identity partitions, or `userdata` as part of a routine flash. A factory reset is a separate, explicitly authorized step.

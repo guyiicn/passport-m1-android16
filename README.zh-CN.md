@@ -46,10 +46,6 @@
 
 - **不是已签名、可再分发的二进制发布。** 构建内嵌原厂 vendor 组件和 vendor IMS，再分发许可未解决；系统显示的 `release-keys` 标签不代表正式生产签名。构建前请自行合法获取这些组件。
 
-## 硬件警告
-
-新旧 M1 营销名相同，但 **DTBO/vendor 基线不同**。本仓库产物面向新 M1（`vbmeta_a` 携带新机 dtbo 摘要）。绝不能只凭营销型号或 USB ID 选包刷写。
-
 ## 刷机要点
 
 只用原厂 SP Flash Tool + 原厂 DA，**Download Only**，只写五个 A 槽分区：`boot_a`、`vbmeta_a`、`vbmeta_system_a`、`vbmeta_vendor_a`、`super`。`super` 双槽共用，替换它可能改变逻辑 B 槽布局。五个分区完整回读、逐字节 `cmp` 加 SHA-256，且 PGPT 与本机基线一致，才可称为刷写成功。严禁 Format All / Firmware Upgrade；常规刷写绝不写 `preloader`、LK、`misc`、`seccfg`、校准/身份分区或 `userdata`。恢复出厂是单独授权的步骤。
