@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-**状态：`r12-test-newm1`，首个公开测试候选 —— 本仓库只发布源码与文档，暂不发布 ROM 镜像。**
+**状态：`r12-test-newm1`，首个公开测试候选。** 发布源码、文档，release 附带测试 ROM 镜像；`super.img` 按维护者决定内嵌第三方组件——见发布说明中的声明。
 
 面向**新 M1 硬件变体**的 Android 16（crDroid 16，microG，无 Google 应用）构建。**保持 Verified Boot 开启**，不含任何绕过完整性告警的手段。
 

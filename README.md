@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-**Status: `r12-test-newm1`, first public test candidate — source + documentation release. No ROM images are distributed from this repository yet.**
+**Status: `r12-test-newm1`, first public test candidate.** Source, docs and (attached to the release) the test ROM images; the `super.img` embeds third-party components by maintainer decision — see the release notes declaration.
 
 An Android 16 (crDroid 16, microG — no Google apps) build for the **new M1 hardware variant**. Verified Boot stays enabled; there are no integrity-warning workarounds here.
 
