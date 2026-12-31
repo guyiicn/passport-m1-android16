@@ -2,21 +2,38 @@
 
 [English](README.md)
 
-**状态：`r12-test-newm1`，首个公开测试候选。** 发布源码、文档，release 附带测试 ROM 镜像；`super.img` 按维护者决定内嵌第三方组件——见发布说明中的声明。
+**状态：`r12-test-newm1`，首个公开测试候选。** 仓库提供源码与文档；[v0.1.0-test release](../../releases/tag/v0.1.0-test) 另外附带测试镜像（xz + `SHA256SUMS.images`）。
 
 面向**新 M1 硬件变体**的 Android 16（crDroid 16，microG，无 Google 应用）构建。**保持 Verified Boot 开启**，不含任何绕过完整性告警的手段。
 
-## 构建你自己的镜像（agent 指南）
+## Agent 指南 1 —— 刷写镜像（无需构建）
 
-本仓库不发布镜像；镜像由 agent（或你）从源码构建。需要一台约 500 GB 空闲空间的 64 位 Linux 主机：
+本仓库的 v0.1.0-test release 附带确切的测试镜像（xz 压缩）和 `SHA256SUMS.images`：
 
-1. **按固定版本同步 Android 源码树**：用 [`manifests/passport-m1.xml`](manifests/passport-m1.xml) 执行 `repo init` + `repo sync`（crDroid 16.0 manifest `7aeb04f9`、AOSP `android-16.0.0_r4`、1194 个项目，TrebleDroid 输入见 [`manifests/upstream-lock.json`](manifests/upstream-lock.json)）。不使用 git submodule。
-2. **获取 FOSS 预编译 APK**：`PASSPORT_RELEASE_BASE=https://github.com/guyiicn/passport-m1-android16/releases/download/v0.1.0-test scripts/fetch-prebuilts.sh` —— 逐个校验文件 SHA-256 和 APK 签名证书，覆盖 microG/FOSS 全部 APK、microG 原生库和 KernelSU manager（`ksud`/`libadbroot.so` 从中提取）。放到 `device/passport/m1/prebuilt/`。
-3. **自备第三方文件**（微信、黑莓 IME APK、联发科 IMS、wxpad、NeoZygisk/Vector，见 [`prebuilt/FETCH.md`](prebuilt/FETCH.md)）；`--verify-self-supplied` 会与本项目测试过的哈希比对。**如实说明：** 构建开关尚未实现——目前只有 IMS 在缺失时被静默跳过，没有这些文件源码树编不过。
-4. **应用补丁**：`build/apply-device-patches.py`（0001–0021），再用 `build/verify-product-variables.py` 检查产品变量。
-5. **构建打包**：lunch `lineage_passport_m1_microg-m1-userdebug`，执行 `m`，再用 `build/package-newm1.sh` 打包五个镜像（`boot_a`、`vbmeta_a`、`vbmeta_system_a`、`vbmeta_vendor_a`、`super`）。AVB 使用测试密钥签名；全新检出的可复现性**未验证**。
+1. 下载五个 `*.img.xz` 和 `SHA256SUMS.images`；`xz -d` 解压；`sha256sum -c SHA256SUMS.images` —— 每一行都必须 OK。
+2. 用原厂 SP Flash Tool（v5.2152）+ 原厂 DA，**Download Only**，只写五个 A 槽分区：`boot_a`、`vbmeta_a`、`vbmeta_system_a`、`vbmeta_vendor_a`、`super`。`super` 双槽共用，替换它可能改变逻辑 B 槽布局。
+3. 信任前必须验证：五个分区全量回读逐字节 `cmp` + SHA-256，PGPT 与同机基线比对；然后开机核验（指纹、槽位、Verified Boot green、dm-verity enforcing、`sys.boot_completed=1`）。
+4. 严禁 Format All / Firmware Upgrade；刷写时绝不写 `preloader`、LK、`misc`、`seccfg`、校准/身份分区或 `userdata`。恢复出厂是单独授权的步骤（只走受支持的 Recovery 界面）。
 
-然后阅读下方刷机要点——并且永远不要跳过完整回读校验。
+完整流程、进度窗要求和停机条件：[docs/flash-agent/zh-CN.md](docs/flash-agent/zh-CN.md)（English: [en.md](docs/flash-agent/en.md)）。
+
+## Agent 指南 2 —— 从源码构建全部内容
+
+**Android 源码树（五个镜像）：**
+
+1. `repo init` + `repo sync`，使用 [`manifests/passport-m1.xml`](manifests/passport-m1.xml)（crDroid 16.0 `7aeb04f9`、AOSP `android-16.0.0_r4`、1194 个项目；TrebleDroid pin 见 [`manifests/upstream-lock.json`](manifests/upstream-lock.json)）。
+2. 获取 FOSS 预编译：`PASSPORT_RELEASE_BASE=https://github.com/guyiicn/passport-m1-android16/releases/download/v0.1.0-test scripts/fetch-prebuilts.sh`；第三方文件按 [`prebuilt/FETCH.md`](prebuilt/FETCH.md) 自备。如实说明：构建开关尚未实现——缺自备文件时源码树编不过（只有 IMS 会被静默跳过）。
+3. `build/apply-device-patches.py`（0001–0021），再用 `build/verify-product-variables.py` 校验。
+4. `source build/envsetup.sh && lunch lineage_passport_m1_microg-m1-userdebug && m`，然后 `build/package-newm1.sh` 产出五个镜像（`boot_a`、三个 vbmeta、`super`），AVB 测试密钥签名。全新检出重建的可复现性：**未验证**。
+
+**内核（4.19.321+「fb19」，GPL-2.0）：**
+
+1. 源码与固定配置：配套仓库 **[guyiicn/passport-m1-kernel](https://github.com/guyiicn/passport-m1-kernel)**（`source/` 快照、`kernel.config` sha256 `06216e3f…`、KernelSU 内核侧 rsuntk/KernelSU `078583be`）。
+2. 工具链：Android clang 12.0.5（`clang-r416183b`）+ LLD，GCC 4.9 binutils（路径在 AOSP `prebuilts/` 下），`ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-`。
+3. 把 `kernel.config` 复制为 `out/.config`，`make olddefconfig`，然后 `make -j"$(nproc)" Image.gz`。期望哈希：`Image.gz` sha256 `c86120c8…`（重建状态：**未验证**——fb19 为手工构建；脚本化等价物按内核仓库 `scripts/build-g0-gnu-fb16.sh` 的模式重建中）。
+4. 内核 + 原厂 ramdisk 打包为 `boot_a`（sha256 `5917c6c8…`），由 ROM 仓库的 `build/build-images.sh` 完成；三个 vbmeta 镜像和 `super` 由同一步打包产出，AVB 测试密钥签名。
+
+然后按 Agent 指南 1 刷写——并且永远不要跳过完整回读校验。
 
 
 ## 这个仓库提供什么

@@ -6,17 +6,34 @@
 
 An Android 16 (crDroid 16, microG — no Google apps) build for the **new M1 hardware variant**. Verified Boot stays enabled; there are no integrity-warning workarounds here.
 
-## Build your own images (agent guide)
+## Agent guide 1 — flashing the images (no build needed)
 
-This repository does not ship images; an agent (or you) builds them from source. On a 64-bit Linux host with ~500 GB free:
+The v0.1.0-test release on this repository attaches the exact test images (xz-compressed) plus `SHA256SUMS.images`:
 
-1. **Sync the Android source tree** exactly as pinned: `repo init` + `repo sync` using [`manifests/passport-m1.xml`](manifests/passport-m1.xml) (crDroid 16.0 manifest `7aeb04f9`, AOSP `android-16.0.0_r4`, 1194 projects, TrebleDroid inputs pinned in [`manifests/upstream-lock.json`](manifests/upstream-lock.json)). No git submodules.
-2. **Fetch the FOSS prebuilt APKs**: `PASSPORT_RELEASE_BASE=https://github.com/guyiicn/passport-m1-android16/releases/download/v0.1.0-test scripts/fetch-prebuilts.sh` — verifies file SHA-256, then the APK signing certificate, for every microG/FOSS APK, the microG native libs, and the KernelSU manager (`ksud`/`libadbroot.so` are extracted from it). Place them in `device/passport/m1/prebuilt/`.
-3. **Self-supply the third-party files** (WeChat, BlackBerry IME APK, MediaTek IMS, wxpad, NeoZygisk/Vector — see [`prebuilt/FETCH.md`](prebuilt/FETCH.md)); `--verify-self-supplied` checks them against the hashes the project tested. **Honest limitation:** the build switches are not implemented yet — today only IMS is silently skipped when missing, and the tree does not build without the self-supplied files.
-4. **Apply the patches**: `build/apply-device-patches.py` (0001–0021), then check the product with `build/verify-product-variables.py`.
-5. **Build and package**: lunch `lineage_passport_m1_microg-m1-userdebug`, run `m`, then package the five images with `build/package-newm1.sh` (`boot_a`, `vbmeta_a`, `vbmeta_system_a`, `vbmeta_vendor_a`, `super`). AVB is signed with test keys; reproducibility from a fresh checkout is **not verified** yet.
+1. Download the five `*.img.xz` files and `SHA256SUMS.images`; `xz -d` each; `sha256sum -c SHA256SUMS.images` — all lines must pass.
+2. Flash with the original SP Flash Tool (v5.2152) and the original MediaTek download agent, **Download Only**, writing exactly the five A-slot partitions: `boot_a`, `vbmeta_a`, `vbmeta_system_a`, `vbmeta_vendor_a`, `super`. `super` is shared across slots — replacing it can change the logical B-slot layout.
+3. Verify before trusting it: byte-compared readback of all five partitions (`cmp` + SHA-256) plus PGPT against the same-unit baseline; then boot checks (fingerprint, slot, Verified Boot green, dm-verity enforcing, `sys.boot_completed=1`).
+4. Never Format All / Firmware Upgrade; never write `preloader`, LK, `misc`, `seccfg`, calibration/identity partitions or `userdata` as part of a flash. A factory reset is a separate, explicitly authorized step (supported Recovery UI only).
 
-Then read the flashing section below — and never skip the full-readback verification.
+Full procedure, progress-window requirements and stop conditions: [docs/flash-agent/en.md](docs/flash-agent/en.md) (中文: [zh-CN.md](docs/flash-agent/zh-CN.md)).
+
+## Agent guide 2 — building everything from source
+
+**Android tree (five images):**
+
+1. `repo init` + `repo sync` with [`manifests/passport-m1.xml`](manifests/passport-m1.xml) (crDroid 16.0 `7aeb04f9`, AOSP `android-16.0.0_r4`, 1194 projects; TrebleDroid pins in [`manifests/upstream-lock.json`](manifests/upstream-lock.json)).
+2. Fetch FOSS prebuilts: `PASSPORT_RELEASE_BASE=https://github.com/guyiicn/passport-m1-android16/releases/download/v0.1.0-test scripts/fetch-prebuilts.sh`; self-supply the third-party files listed in [`prebuilt/FETCH.md`](prebuilt/FETCH.md). Honest limitation: build switches are not implemented yet — without the self-supplied files the tree does not build (only IMS is silently skipped).
+3. `build/apply-device-patches.py` (0001–0021), then `build/verify-product-variables.py`.
+4. `source build/envsetup.sh && lunch lineage_passport_m1_microg-m1-userdebug && m`, then `build/package-newm1.sh` produces the five images (`boot_a`, three vbmeta, `super`) signed with test keys. Reproducibility from a fresh checkout: **not verified**.
+
+**Kernel (4.19.321+ “fb19”, GPL-2.0):**
+
+1. Source + pinned config: companion repo **[guyiicn/passport-m1-kernel](https://github.com/guyiicn/passport-m1-kernel)** (`source/` snapshot, `kernel.config` sha256 `06216e3f…`, KernelSU kernel side rsuntk/KernelSU `078583be`).
+2. Toolchain: Android clang 12.0.5 (`clang-r416183b`) + LLD, GCC 4.9 binutils (paths under the AOSP `prebuilts/` tree), `ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-`.
+3. Copy `kernel.config` → `out/.config`, `make olddefconfig`, then `make -j"$(nproc)" Image.gz`. Expected digest: `Image.gz` sha256 `c86120c8…` (rebuild status: **not verified** — the fb19 build was manual; the scripted equivalent follows `scripts/build-g0-gnu-fb16.sh` pattern in the kernel repo).
+4. Package kernel + stock ramdisk into `boot_a` (sha256 `5917c6c8…`) with the ROM repository's `build/build-images.sh`; the three vbmeta images and `super` are produced by the same packaging step with AVB test keys.
+
+Then flash as in Agent guide 1 — and never skip the full-readback verification.
 
 
 ## What this is
